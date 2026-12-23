@@ -4,9 +4,9 @@
     "name": "SpecialsOrderGuard",
     "overview": "Specials pruefen und automatisch korrekt einsortieren",
     "description": "Analysiert Specials (Season 00 / OVAs / Bonusfolgen) auf Vollstaendigkeit und Integritaet und sortiert sie anschliessend vollautomatisch ueber Jellyfins native AirsBeforeSeason/Episode- und AirsAfterSeason-Positionierung an die richtige Stelle der Wiedergabereihenfolge. Enthaelt eine eingebettete dunkle Konfigurationsseite, REST-Endpunkte, einen Scheduled Task, DryRun-Modus, JSON-Snapshots mit 1-Klick-Rollback sowie eine xUnit-Testsuite. Es werden niemals Mediendateien verschoben oder geloescht.",
-    "owner": "OWNER",
+    "owner": "kev1n681",
     "category": "General",
-    "imageUrl": "https://raw.githubusercontent.com/OWNER/REPO/main/logo.png",
+    "imageUrl": "https://raw.githubusercontent.com/kev1n681/specials-order-guard/main/logo.png",
     "versions": []
   }
 ]

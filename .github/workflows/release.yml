@@ -50,6 +50,35 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Zielversion auf nuget.org pruefen
+        env:
+          TARGET_VERSION: ${{ env.JELLYFIN_VERSION }}
+        run: |
+          set -euo pipefail
+
+          # Jellyfin.Controller/Jellyfin.Model kommen von nuget.org. Existiert die
+          # Zielversion dort nicht, bricht "dotnet publish" sonst mit einem
+          # schwer lesbaren NU1102 ab - hier gibt es stattdessen eine klare Ansage.
+          curl -fsSL https://api.nuget.org/v3-flatcontainer/jellyfin.controller/index.json -o "$RUNNER_TEMP/jellyfin.controller.json"
+          python3 - "$TARGET_VERSION" "$RUNNER_TEMP/jellyfin.controller.json" <<'PY'
+          import json, sys
+
+          target, path = sys.argv[1], sys.argv[2]
+          with open(path, encoding="utf-8") as fh:
+              versions = json.load(fh)["versions"]
+
+          if target in versions:
+              print("Jellyfin.Controller %s ist auf nuget.org vorhanden" % target)
+              raise SystemExit(0)
+
+          stable = [v for v in versions if "-" not in v]
+          print("::error::Jellyfin.Controller %s existiert nicht auf nuget.org." % target)
+          print("Verfuegbare stabile Versionen (letzte 10): %s" % ", ".join(stable[-10:]))
+          print("Bitte in .github/workflows/release.yml den Wert JELLYFIN_VERSION (und")
+          print("das passende TargetFramework in der .csproj) auf die eigene Serverversion setzen.")
+          raise SystemExit(1)
+          PY
+
       - name: .NET SDK einrichten
         uses: actions/setup-dotnet@v4
         with:

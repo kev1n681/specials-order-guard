@@ -39,15 +39,32 @@ git remote add origin https://github.com/<DEIN-NAME>/<DEIN-REPO>.git
 git push -u origin main
 ```
 
-### 2. Release-Workflow starten
+### 2. Release-Workflow starten (Pflicht - sonst bleibt das Repository leer)
 
-Auf GitHub: **Actions** -> **Release** -> *Run workflow* (Version z. B. `1.0.0`).
-Alternativ einen Tag pushen - dann startet der Workflow automatisch:
+Solange der Workflow nicht gelaufen ist, steht in `manifest.json` noch `versions: []`.
+Jellyfin kann die Repository-URL dann zwar speichern, aber im Plugin-Katalog erscheint
+nichts.
+
+Auf GitHub im Browser, ohne Kommandozeile:
+
+1. Repository oeffnen -> Reiter **Actions**.
+2. Links in der Liste den Workflow **Release** anklicken.
+3. Rechts **Run workflow** -> Version eintragen (z. B. `1.0.0`) -> **Run workflow**.
+4. Warten, bis der Lauf einen **gruenen Haken** hat (ca. 2-4 Minuten).
+5. Danach die Seite neu laden: `manifest.json` enthaelt jetzt einen `versions`-Eintrag
+   mit `sourceUrl`, `checksum` und `timestamp`, und `logo.png` liegt im Root.
+
+Alternativ per Tag - dann startet der Workflow automatisch:
 
 ```bash
 git tag v1.0.0
 git push origin v1.0.0
 ```
+
+**Wenn der Lauf rot wird:** im Lauf den fehlgeschlagenen Schritt aufklappen. Der Schritt
+*Zielversion auf nuget.org pruefen* bricht mit einer klaren Meldung ab, wenn die unter
+`JELLYFIN_VERSION` eingetragene Jellyfin-Version nicht existiert - in dem Fall dort (und im
+`TargetFramework` der `.csproj`) die eigene Serverversion eintragen und erneut starten.
 
 Der Workflow richtet das .NET SDK ein, baut im Release-Modus, packt **genau drei Dateien**
 (`Jellyfin.Plugin.SpecialsOrderGuard.dll`, `meta.json`, `logo.png`) in

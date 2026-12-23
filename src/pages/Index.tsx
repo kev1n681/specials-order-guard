@@ -31,23 +31,23 @@ import { showError, showSuccess } from "@/utils/toast";
 type Snippet = { label: string; code: string };
 
 const REPO_MANIFEST_URL =
-  "https://raw.githubusercontent.com/<DEIN-NAME>/<DEIN-REPO>/main/manifest.json";
+  "https://raw.githubusercontent.com/kev1n681/specials-order-guard/main/manifest.json";
 
 const RELEASE_STEPS: Snippet[] = [
   {
     label: "Repository auf GitHub anlegen und hochladen",
     code:
-      'git init\ngit add .\ngit commit -m "SpecialsOrderGuard"\ngit branch -M main\ngit remote add origin https://github.com/<DEIN-NAME>/<DEIN-REPO>.git\ngit push -u origin main',
+      'git init\ngit add .\ngit commit -m "SpecialsOrderGuard"\ngit branch -M main\ngit remote add origin https://github.com/kev1n681/specials-order-guard.git\ngit push -u origin main',
   },
   {
-    label: "Release-Workflow starten",
+    label: "Release-Workflow starten (Pflicht - sonst bleibt das Repository leer)",
     code:
-      "# Auf GitHub: Actions -> Release -> Run workflow (Version z. B. 1.0.0)\n# oder automatisch per Tag:\ngit tag v1.0.0\ngit push origin v1.0.0",
+      "# GitHub im Browser: Repository -> Reiter Actions -> Release -> Run workflow\n# Version eintragen (z. B. 1.0.0) -> Run workflow -> auf gruenen Haken warten\n#\n# oder automatisch per Tag:\ngit tag v1.0.0\ngit push origin v1.0.0\n\n# Danach enthaelt manifest.json einen versions-Eintrag mit\n# version, changelog, targetAbi, sourceUrl, checksum und timestamp.",
   },
   {
     label: "ZIP-Download nutzen ODER als Repository einbinden",
     code:
-      "# 3a) Release-Seite -> SpecialsOrderGuard_v1.0.0.zip herunterladen\n#     Inhalt nach .../plugins/SpecialsOrderGuard/ entpacken, Jellyfin neu starten\n\n# 3b) Dashboard -> Plugins -> Repositorien -> +\nhttps://raw.githubusercontent.com/<DEIN-NAME>/<DEIN-REPO>/main/manifest.json",
+      "# 3a) Release-Seite -> SpecialsOrderGuard_v1.0.0.zip herunterladen\n#     Inhalt nach .../plugins/SpecialsOrderGuard/ entpacken, Jellyfin neu starten\n\n# 3b) Dashboard -> Plugins -> Repositorien -> +\nhttps://raw.githubusercontent.com/kev1n681/specials-order-guard/main/manifest.json",
   },
 ];
 
@@ -144,7 +144,7 @@ const INSTALL_SNIPPETS: Snippet[] = [
   {
     label: "Als Repository eintragen",
     code:
-      "Dashboard -> Plugins -> Repositorien -> +\nhttps://raw.githubusercontent.com/<DEIN-NAME>/<DEIN-REPO>/main/manifest.json\n\n# danach: Katalog -> SpecialsOrderGuard -> Installieren",
+      "Dashboard -> Plugins -> Repositorien -> +\nhttps://raw.githubusercontent.com/kev1n681/specials-order-guard/main/manifest.json\n\n# danach: Katalog -> SpecialsOrderGuard -> Installieren\n# (erst moeglich, nachdem der Release-Workflow einmal gruen durchgelaufen ist)",
   },
   {
     label: "Lokales ZIP installieren",
