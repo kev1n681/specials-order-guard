@@ -111,7 +111,18 @@ Workflow. Also: Sync -> Actions-Lauf abwarten -> neues Release (`v1.0.2`, `v1.0.
   `<config>/plugins/SpecialsOrderGuard/` entpacken (ueberschreiben) -> Jellyfin neu
   starten.
 
+Fuer eine Docker-Instanz gibt es dafuer [`scripts/deploy.sh`](scripts/deploy.sh): das
+Skript holt das neueste Release-ZIP, kopiert den Inhalt in den laufenden Container
+(`/config/plugins/SpecialsOrderGuard/`) und startet ihn neu.
+
+```bash
+scripts/deploy.sh                              # Container wird automatisch gesucht
+JELLYFIN_CONTAINER=jellyfin scripts/deploy.sh  # oder explizit
+```
+
 Danach im Browser **Strg+F5**, damit die Konfigurationsseite nicht aus dem Cache kommt.
+Im Seitenkopf steht dann die Build-Kennung der GUI (z. B. `GUI b3`) - fehlt sie, laeuft
+noch die alte Seite.
 
 ---
 
