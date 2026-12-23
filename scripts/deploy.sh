@@ -69,4 +69,4 @@ printf '==> Container neu starten\n'
 docker restart "$CONTAINER" >/dev/null
 
 printf '\nFertig: %s %s ist installiert.\n' "$PLUGIN" "${version:-}"
-printf 'Jetzt im Browser Strg+F5 - im Seitenkopf muss "GUI b3" stehen.\n'
+printf 'Jetzt im Browser Strg+F5 - im Seitenkopf steht die Build-Kennung der GUI (GUI b...).\n'

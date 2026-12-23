@@ -121,7 +121,7 @@ JELLYFIN_CONTAINER=jellyfin scripts/deploy.sh  # oder explizit
 ```
 
 Danach im Browser **Strg+F5**, damit die Konfigurationsseite nicht aus dem Cache kommt.
-Im Seitenkopf steht dann die Build-Kennung der GUI (z. B. `GUI b3`) - fehlt sie, laeuft
+Im Seitenkopf steht dann die Build-Kennung der GUI (z. B. `GUI b4`) - fehlt sie, laeuft
 noch die alte Seite.
 
 ---

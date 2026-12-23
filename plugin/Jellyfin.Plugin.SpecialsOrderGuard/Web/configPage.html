@@ -661,7 +661,7 @@
         <div class="sog-header-meta">
             <span id="sogDryRunBadge" class="sog-badge warn">DryRun aktiv</span>
             <span id="sogVersionBadge" class="sog-badge">v1.0</span>
-            <span id="sogBuildBadge" class="sog-badge" title="Kennung der eingebetteten GUI">GUI b3</span>
+            <span id="sogBuildBadge" class="sog-badge" title="Kennung der eingebetteten GUI">GUI b4</span>
         </div>
     </div>
 
@@ -1050,7 +1050,7 @@
 
                 var badge = el('sogBuildBadge');
                 if (badge) {
-                    badge.title = 'GUI b3 - Seitenbreite ' + available + 'px bei ' + window.innerWidth + 'px Fensterbreite';
+                    badge.title = 'GUI b4 - Seitenbreite ' + available + 'px bei ' + window.innerWidth + 'px Fensterbreite';
                 }
             }
 
@@ -1095,25 +1095,84 @@
                Browser-Version liefert ApiClient.ajax das rohe Response-Objekt
                statt des JSON-Koerpers. Dann ist result.message undefined und
                der Verbindungstest meldete nur "keine Antwort".
-               fetch + response.text() + JSON.parse ist eindeutig, und der
-               Zugriffstoken geht als Header raus statt als URL-Parameter.
+               fetch + response.text() + JSON.parse ist eindeutig.
+
+               Authentifizierung: der Token wird an mehreren Stellen gesucht
+               (ApiClient, localStorage, sessionStorage), weil er je nach
+               Version nur in einer davon liegt. Fehlt er, antwortet der Server
+               mit HTTP 401 - das war der Fehler beim Speichern der
+               Einstellungen.
             */
-            function requestJsonUrl(method, url, body) {
-                var headers = { 'Accept': 'application/json' };
-                var token = null;
+            var tokenSource = 'keiner';
+
+            function accessToken() {
+                var candidates = [];
+                var keys = ['jellyfin_credentials'];
+                var stores = [];
+                var storeNames = [];
+
+                try { stores.push(window.localStorage); storeNames.push('localStorage'); } catch (e) { /* ignoriert */ }
+                try { stores.push(window.sessionStorage); storeNames.push('sessionStorage'); } catch (e) { /* ignoriert */ }
 
                 try {
-                    token = ApiClient.accessToken ? ApiClient.accessToken() : null;
-                } catch (e) {
-                    token = null;
+                    if (window.ApiClient && typeof window.ApiClient.accessToken === 'function') {
+                        candidates.push({ value: window.ApiClient.accessToken(), source: 'ApiClient' });
+                    }
+                } catch (e) { /* ignoriert */ }
+
+                for (var s = 0; s < stores.length; s++) {
+                    for (var k = 0; k < keys.length; k++) {
+                        try {
+                            var raw = stores[s].getItem(keys[k]);
+                            if (!raw) { continue; }
+
+                            var parsed = JSON.parse(raw);
+                            var servers = (parsed && parsed.Servers) || [];
+
+                            for (var i = 0; i < servers.length; i++) {
+                                if (servers[i] && servers[i].AccessToken) {
+                                    candidates.push({ value: servers[i].AccessToken, source: storeNames[s] });
+                                }
+                            }
+
+                            if (parsed && parsed.AccessToken) {
+                                candidates.push({ value: parsed.AccessToken, source: storeNames[s] });
+                            }
+                        } catch (e) { /* ignoriert */ }
+                    }
                 }
 
-                if (token) { headers['X-Emby-Token'] = token; }
+                for (var c = 0; c < candidates.length; c++) {
+                    if (candidates[c].value && typeof candidates[c].value === 'string') {
+                        tokenSource = candidates[c].source;
+                        return candidates[c].value;
+                    }
+                }
+
+                tokenSource = 'keiner';
+                return null;
+            }
+
+            function sendJson(method, url, body, token, withQueryKey) {
+                var headers = { 'Accept': 'application/json' };
+                var target = url;
+
+                if (token && withQueryKey) {
+                    // Zweiter Versuch: manche Server/Proxys ignorieren den
+                    // Token-Header, akzeptieren aber api_key als Parameter.
+                    target = url + (url.indexOf('?') >= 0 ? '&' : '?')
+                        + 'api_key=' + encodeURIComponent(token);
+                } else if (token) {
+                    // Beide Varianten parallel: aktuelle Server lesen
+                    // Authorization, aeltere und Forks X-Emby-Token.
+                    headers['Authorization'] = 'MediaBrowser Token="' + token + '"';
+                    headers['X-Emby-Token'] = token;
+                }
 
                 var options = {
                     method: method,
                     headers: headers,
-                    credentials: 'same-origin',
+                    credentials: 'include',
                     cache: 'no-store'
                 };
 
@@ -1122,7 +1181,7 @@
                     options.body = JSON.stringify(body);
                 }
 
-                return window.fetch(url, options).then(function (response) {
+                return window.fetch(target, options).then(function (response) {
                     if (response.status === 204 || response.status === 205) { return null; }
 
                     return response.text().then(function (text) {
@@ -1140,6 +1199,34 @@
                         }
 
                         return data;
+                    });
+                });
+            }
+
+            function authError(error, token) {
+                if (!token) {
+                    return new Error('kein Zugriffstoken gefunden (Quelle: ' + tokenSource
+                        + ') - Seite mit F5 neu laden und neu anmelden');
+                }
+
+                if (error && error.status === 401) {
+                    error.detail = 'Token aus ' + tokenSource
+                        + ' wurde abgelehnt - Sitzung abgelaufen? Seite mit F5 neu laden und neu anmelden';
+                }
+
+                return error;
+            }
+
+            function requestJsonUrl(method, url, body) {
+                var token = accessToken();
+
+                return sendJson(method, url, body, token, false).catch(function (error) {
+                    if (!token || !error || (error.status !== 401 && error.status !== 403)) {
+                        throw authError(error, token);
+                    }
+
+                    return sendJson(method, url, body, token, true).catch(function (retry) {
+                        throw authError(retry, token);
                     });
                 });
             }
