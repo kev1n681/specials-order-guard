@@ -40,22 +40,26 @@
 
             /*
                Die Seite laeuft in einem fremden Layout (Jellyfin-Dashboard).
-               Ohne feste Prozentbreite wuerde sie sich am Inhalt
-               (max-content) aufblaehen und liesse sich nur ueber den
-               Browser-Zoom verkleinern. width/min-width/max-width halten
-               sie immer in der verfuegbaren Breite - dadurch passt sie
-               sich auch automatisch dem Zoom an.
+               Das Dashboard vermisst Plugin-Seiten am Inhalt (max-content).
+               Zusammen mit einem auto-fit-Raster hat das die Seite auf mehrere
+               Bildschirmbreiten aufgeblaeht - brauchbar war sie nur noch, wenn
+               man den Browser-Zoom auf 60% gestellt hat.
+               Deshalb hier eine harte, absolute Obergrenze: die Seite wird nie
+               breiter als 1440px, voellig unabhaengig davon, wie der Host sie
+               vermisst. width: 100% sorgt weiter fuer schmale Fenster.
             */
             display: block;
             width: 100%;
-            max-width: 100%;
+            max-width: 1440px;
             min-width: 0;
             flex: 1 1 auto;
+            margin: 0 auto;
             position: relative;
             min-height: 100%;
             padding: 18px 20px 60px;
             box-sizing: border-box;
             overflow-x: clip;
+            color-scheme: dark;
             color: var(--sog-text);
             font-family: "Noto Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             font-size: 14px;
@@ -151,9 +155,22 @@
         /* ---------------- Cards ---------------- */
         .sog-cards {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            /*
+               Feste Spaltenzahlen statt auto-fit: auto-fit loest in einem am
+               Inhalt gemessenen Container in beliebig viele Spalten auf und
+               treibt die Seitenbreite hoch.
+            */
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px;
             margin-bottom: 14px;
+        }
+
+        @media (min-width: 700px) {
+            .sog-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+
+        @media (min-width: 1400px) {
+            .sog-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
         }
 
         .sog-card {
@@ -419,8 +436,22 @@
         .sog-section-body {
             padding: 14px 15px;
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            /*
+               Bewusst feste Spaltenzahlen statt auto-fit (siehe oben):
+               auto-fit erzeugte hier bei einer am Inhalt gemessenen Breite
+               bis zu zehn Spalten und damit eine Seite von mehreren
+               tausend Pixeln Breite.
+            */
+            grid-template-columns: minmax(0, 1fr);
             gap: 14px;
+        }
+
+        @media (min-width: 700px) {
+            .sog-section-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media (min-width: 1200px) {
+            .sog-section-body { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         }
 
         .sog-field { display: flex; flex-direction: column; gap: 5px; }
@@ -1014,14 +1045,142 @@
                 return ApiClient.getUrl(BASE + '/' + path, params);
             }
 
-            function post(path, body, params) {
-                return ApiClient.ajax({
-                    type: 'POST',
-                    url: api(path, params),
-                    data: body ? JSON.stringify(body) : undefined,
-                    contentType: body ? 'application/json' : undefined,
-                    dataType: 'json'
+            function pluginUrl(path) {
+                return ApiClient.getUrl('Plugins/' + PLUGIN_ID + '/' + path);
+            }
+
+            /*
+               Eigener Transport statt ApiClient.ajax: je nach Jellyfin-/
+               Browser-Version liefert ApiClient.ajax das rohe Response-Objekt
+               statt des JSON-Koerpers. Dann ist result.message undefined und
+               der Verbindungstest meldete nur "keine Antwort".
+               fetch + response.text() + JSON.parse ist eindeutig, und der
+               Zugriffstoken geht als Header raus statt als URL-Parameter.
+            */
+            function requestJsonUrl(method, url, body) {
+                var headers = { 'Accept': 'application/json' };
+                var token = null;
+
+                try {
+                    token = ApiClient.accessToken ? ApiClient.accessToken() : null;
+                } catch (e) {
+                    token = null;
+                }
+
+                if (token) { headers['X-Emby-Token'] = token; }
+
+                var options = {
+                    method: method,
+                    headers: headers,
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                };
+
+                if (body !== undefined && body !== null) {
+                    headers['Content-Type'] = 'application/json; charset=utf-8';
+                    options.body = JSON.stringify(body);
+                }
+
+                return window.fetch(url, options).then(function (response) {
+                    if (response.status === 204 || response.status === 205) { return null; }
+
+                    return response.text().then(function (text) {
+                        var data = null;
+
+                        if (text) {
+                            try { data = JSON.parse(text); } catch (e) { data = null; }
+                        }
+
+                        if (!response.ok) {
+                            var failure = new Error('HTTP ' + response.status);
+                            failure.status = response.status;
+                            failure.detail = data || text;
+                            throw failure;
+                        }
+
+                        return data;
+                    });
                 });
+            }
+
+            function requestJson(method, path, body, params) {
+                return requestJsonUrl(method, api(path, params), body);
+            }
+
+            /*
+               Jellyfin serialisiert seine Antworten in PascalCase, die
+               Skripte dieses Plugins lesen aber camelCase (seriesName,
+               isRunning, message ...). Beim Speichern der Konfiguration
+               braucht der Server PascalCase. Deshalb werden alle Antworten
+               an der Grenze einmal einheitlich umbenannt - das ist
+               unabhaengig davon, was die jeweilige Jellyfin-Version liefert.
+            */
+            function renameKeys(value, upperFirst) {
+                if (Array.isArray(value)) {
+                    var items = [];
+                    for (var i = 0; i < value.length; i++) { items.push(renameKeys(value[i], upperFirst)); }
+                    return items;
+                }
+
+                if (!value || typeof value !== 'object') { return value; }
+
+                var result = {};
+                for (var key in value) {
+                    if (!Object.prototype.hasOwnProperty.call(value, key)) { continue; }
+
+                    var name = upperFirst
+                        ? key.charAt(0).toUpperCase() + key.slice(1)
+                        : key.charAt(0).toLowerCase() + key.slice(1);
+
+                    result[name] = renameKeys(value[key], upperFirst);
+                }
+
+                return result;
+            }
+
+            function camelize(value) { return renameKeys(value, false); }
+            function pascalize(value) { return renameKeys(value, true); }
+
+            function getJson(path, params) {
+                return requestJson('GET', path, null, params).then(camelize);
+            }
+
+            function postJson(path, body, params) {
+                return requestJson('POST', path, body === undefined ? null : body, params).then(camelize);
+            }
+
+            function resultMessage(result, fallback) {
+                if (typeof result === 'string' && result) { return result; }
+                if (!result) { return fallback; }
+
+                var message = result.message || result.Message
+                    || result.error || result.Error
+                    || result.detail || result.Detail;
+
+                if (!message && result.messages && result.messages.length) {
+                    message = result.messages.join(' ');
+                }
+
+                return message || fallback;
+            }
+
+            function describeError(error) {
+                if (!error) { return ''; }
+                if (typeof error === 'string') { return ' (' + error + ')'; }
+
+                if (!error.status) {
+                    return error.message ? ' (' + error.message + ')' : '';
+                }
+
+                var detail = error.detail;
+
+                if (detail && typeof detail === 'object') {
+                    detail = detail.message || detail.Message || detail.error || null;
+                }
+
+                if (detail && typeof detail === 'object') { detail = null; }
+
+                return ' (HTTP ' + error.status + (detail ? ': ' + String(detail).slice(0, 120) : '') + ')';
             }
 
             function statusIcon(tone) {
@@ -1079,8 +1238,8 @@
             /* ---------------- Config ---------------- */
 
             function loadConfig() {
-                return ApiClient.getPluginConfiguration(PLUGIN_ID).then(function (config) {
-                    state.config = config || {};
+                return requestJsonUrl('GET', pluginUrl('Configuration'), null).then(function (config) {
+                    state.config = pascalize(config) || {};
                     applyConfigToForm();
                     updateDryRunBadge();
                     return config;
@@ -1174,11 +1333,14 @@
                 var selected = (state.config && state.config.SelectedLibraryIds) || [];
                 var html = '';
                 for (var i = 0; i < state.libraries.length; i++) {
-                    var lib = state.libraries[i];
-                    var checked = selected.length === 0 || selected.indexOf(lib.Id) >= 0;
+                    var lib = state.libraries[i] || {};
+                    var libId = lib.id || lib.Id || '';
+                    var libName = lib.name || lib.Name || libId;
+                    var libLocations = lib.locations || lib.Locations || [];
+                    var checked = selected.length === 0 || selected.indexOf(libId) >= 0;
                     html += '<label class="sog-switch" style="margin:4px 0"><input type="checkbox" class="sog-lib-toggle" value="'
-                        + esc(lib.Id) + '"' + (checked ? ' checked' : '') + ' /><span>' + esc(lib.Name)
-                        + ' <span class="sog-hint">(' + esc((lib.Locations || []).join(', ')) + ')</span></span></label>';
+                        + esc(libId) + '"' + (checked ? ' checked' : '') + ' /><span>' + esc(libName)
+                        + ' <span class="sog-hint">(' + esc(libLocations.join(', ')) + ')</span></span></label>';
                 }
 
                 host.innerHTML = html;
@@ -1244,22 +1406,24 @@
                 var config = collectConfig();
                 el('sogSaveHint').textContent = 'Speichere \u2026';
 
-                return ApiClient.updatePluginConfiguration(PLUGIN_ID, config).then(function (saved) {
-                    state.config = saved || config;
+                return requestJsonUrl('POST', pluginUrl('Configuration'), config).then(function () {
+                    state.config = config;
                     applyConfigToForm();
                     updateDryRunBadge();
                     el('sogSaveHint').textContent = 'Gespeichert: ' + new Date().toLocaleTimeString();
                     toast('Einstellungen gespeichert.', 'ok');
-                }).catch(function () {
+                    return true;
+                }).catch(function (error) {
                     el('sogSaveHint').textContent = '';
-                    toast('Einstellungen konnten nicht gespeichert werden.', 'error');
+                    toast('Einstellungen konnten nicht gespeichert werden' + describeError(error) + '.', 'error');
+                    return false;
                 });
             }
 
             /* ---------------- Overview ---------------- */
 
             function loadReport() {
-                return ApiClient.getJSON(api('Report')).then(function (report) {
+                return getJson('Report').then(function (report) {
                     state.report = report || null;
                     renderOverview();
                     return report;
@@ -1443,16 +1607,16 @@
 
                 setProgress(true, apply ? 'Starte Anwendung \u2026' : 'Starte Pruefung \u2026', 2);
 
-                return post('Scan', payload).then(function (result) {
-                    if (!result || result.started !== true) {
+                return postJson('Scan', payload).then(function (result) {
+                    if (!result || (result.started !== true && result.Started !== true)) {
                         setProgress(false);
-                        toast((result && result.error) || 'Scan konnte nicht gestartet werden.', 'warn');
+                        toast(resultMessage(result, 'Scan konnte nicht gestartet werden.'), 'warn');
                         return;
                     }
                     beginPolling();
-                }).catch(function () {
+                }).catch(function (error) {
                     setProgress(false);
-                    toast('Scan konnte nicht gestartet werden.', 'error');
+                    toast('Scan konnte nicht gestartet werden' + describeError(error) + '.', 'error');
                 });
             }
 
@@ -1463,7 +1627,7 @@
             }
 
             function pollStatus() {
-                ApiClient.getJSON(api('Status')).then(function (status) {
+                getJson('Status').then(function (status) {
                     setProgress(true, status.step || 'Arbeite \u2026', status.progress || 0);
 
                     if (status.isRunning) {
@@ -1508,7 +1672,7 @@
             /* ---------------- Snapshots ---------------- */
 
             function loadSnapshots() {
-                return ApiClient.getJSON(api('Snapshots')).then(function (list) {
+                return getJson('Snapshots').then(function (list) {
                     state.snapshots = list || [];
                     renderSnapshots();
                 }).catch(function () {
@@ -1579,7 +1743,7 @@
                 var host = el('sogSnapshotDetail');
                 host.innerHTML = '<div class="sog-empty">Lade Snapshot \u2026</div>';
 
-                ApiClient.getJSON(api('Snapshots/' + encodeURIComponent(snapshotId))).then(function (detail) {
+                getJson('Snapshots/' + encodeURIComponent(snapshotId)).then(function (detail) {
                     if (!detail) {
                         host.innerHTML = '<div class="sog-empty">Snapshot nicht gefunden.</div>';
                         return;
@@ -1642,42 +1806,46 @@
                 var url = api('Snapshots/' + encodeURIComponent(snapshotId) + '/Rollback',
                     seriesId ? { seriesId: seriesId } : undefined);
 
-                ApiClient.ajax({ type: 'POST', url: url, dataType: 'json' }).then(function (result) {
-                    var message = result && result.messages && result.messages.length
-                        ? result.messages.join(' ')
-                        : 'Rollback abgeschlossen.';
-                    toast(message, 'ok');
+                requestJsonUrl('POST', url, null).then(function (result) {
+                    toast(resultMessage(result, 'Rollback abgeschlossen.'), 'ok');
                     loadSnapshots();
                     loadReport();
-                }).catch(function () {
-                    toast('Rollback fehlgeschlagen.', 'error');
+                }).catch(function (error) {
+                    toast('Rollback fehlgeschlagen' + describeError(error) + '.', 'error');
                 });
             }
 
             function deleteSnapshot(snapshotId) {
-                ApiClient.ajax({
-                    type: 'DELETE',
-                    url: api('Snapshots/' + encodeURIComponent(snapshotId)),
-                    dataType: 'json'
-                }).then(function () {
+                requestJson('DELETE', 'Snapshots/' + encodeURIComponent(snapshotId), null).then(function () {
                     toast('Snapshot geloescht.', 'ok');
                     el('sogSnapshotDetail').innerHTML = '';
                     loadSnapshots();
-                }).catch(function () {
-                    toast('Snapshot konnte nicht geloescht werden.', 'error');
+                }).catch(function (error) {
+                    toast('Snapshot konnte nicht geloescht werden' + describeError(error) + '.', 'error');
                 });
             }
 
             /* ---------------- Connection tests ---------------- */
 
             function testConnection(kind, label) {
-                return saveConfig().then(function () {
-                    return post('Test/' + kind);
-                }).then(function (result) {
-                    toast(label + ': ' + ((result && result.message) || 'keine Antwort'),
-                        result && result.success ? 'ok' : 'warn');
-                }).catch(function () {
-                    toast(label + ': Test fehlgeschlagen.', 'error');
+                saveConfig().then(function (saved) {
+                    if (saved === false) {
+                        toast(label + ': nicht getestet, Einstellungen konnten nicht gespeichert werden.', 'error');
+                        return null;
+                    }
+
+                    return postJson('Test/' + kind).then(function (result) {
+                        var success = !!(result && (result.success === true || result.Success === true));
+                        var message = resultMessage(result, null);
+
+                        if (!message) {
+                            message = 'unerwartete Antwort: ' + JSON.stringify(result).slice(0, 200);
+                        }
+
+                        toast(label + ': ' + message, success ? 'ok' : 'warn');
+                    }).catch(function (error) {
+                        toast(label + ': Test fehlgeschlagen' + describeError(error) + '.', 'error');
+                    });
                 });
             }
 
@@ -1708,8 +1876,11 @@
                     if (confirmApply()) { startScan(true, true, null); }
                 });
                 el('sogCancelScan').addEventListener('click', function () {
-                    ApiClient.ajax({ type: 'POST', url: api('Scan/Cancel'), dataType: 'json' })
-                        .then(function () { toast('Abbruch angefordert.', 'warn'); });
+                    postJson('Scan/Cancel').then(function () {
+                        toast('Abbruch angefordert.', 'warn');
+                    }).catch(function (error) {
+                        toast('Abbruch konnte nicht angefordert werden' + describeError(error) + '.', 'error');
+                    });
                 });
 
                 el('sogSearch').addEventListener('input', renderOverview);
@@ -1728,8 +1899,11 @@
                 el('sogTestAi').addEventListener('click', function () { testConnection('Ai', 'KI-Endpoint'); });
 
                 el('sogClearCache').addEventListener('click', function () {
-                    post('Cache/Clear').then(function (result) {
-                        toast('Cache geleert (' + ((result && result.removed) || 0) + ' Eintraege).', 'ok');
+                    postJson('Cache/Clear').then(function (result) {
+                        var removed = (result && (result.removed || result.Removed)) || 0;
+                        toast('Cache geleert (' + removed + ' Eintraege).', 'ok');
+                    }).catch(function (error) {
+                        toast('Cache konnte nicht geleert werden' + describeError(error) + '.', 'error');
                     });
                 });
 
@@ -1742,7 +1916,7 @@
 
                 wire();
 
-                ApiClient.getJSON(api('Libraries')).then(function (libraries) {
+                getJson('Libraries').then(function (libraries) {
                     state.libraries = libraries || [];
                     renderLibrarySelection();
                 }).catch(function () { state.libraries = []; });
