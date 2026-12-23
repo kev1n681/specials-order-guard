@@ -2,7 +2,7 @@
 #
 # Multi-Stage-Build fuer das Jellyfin-Plugin "SpecialsOrderGuard".
 #
-# Ergebnisordner:  /out/SpecialsOrderGuard/  (enthaelt nur die Plugin-DLL + meta.json)
+# Ergebnisordner: /out/SpecialsOrderGuard/ (nur Plugin-DLL + meta.json + logo.png)
 #
 # Typische Aufrufe:
 #   Tests:      docker build --target test .
@@ -10,12 +10,19 @@
 #   Ordner+ZIP: docker build --target zip --output type=local,dest=./dist .
 #   Andere Jellyfin-Version: docker build --build-arg JELLYFIN_VERSION=12.0.0 ...
 #
+# Hinweis: Wer weder Docker noch ein .NET SDK installieren will, nutzt stattdessen die
+# GitHub-Actions-Pipeline (.github/workflows/release.yml). Sie erzeugt dasselbe
+# Drop-in-Paket als Release-ZIP "SpecialsOrderGuard_v<Version>.zip" und pflegt das
+# Jellyfin-Repository (manifest.json) automatisch.
+#
 # Wichtig: In /out landet ausschliesslich die Plugin-DLL. Jellyfin laedt jede DLL aus dem
 # Plugin-Ordner; mitgelieferte Server-Assemblies (Jellyfin.*, Microsoft.Extensions.*)
 # fuehren sonst zu Versionskonflikten.
 
 ARG DOTNET_SDK_TAG=10.0
 ARG JELLYFIN_VERSION=12.4.0
+ARG PLUGIN_VERSION=1.0.0
+ARG PLUGIN_OWNER=specialsorderguard
 
 # ---------------------------------------------------------------------------
 # Stage: build - restore + compile
@@ -58,9 +65,14 @@ RUN dotnet test Jellyfin.Plugin.SpecialsOrderGuard.Tests/Jellyfin.Plugin.Special
 
 # ---------------------------------------------------------------------------
 # Stage: plugin - publish + aufraeumen, nur die Plugin-DLL bleibt uebrig
+#
+# meta.json wird aus assets/meta.json.template erzeugt (gleiche Vorlage wie in der
+# GitHub-Actions-Pipeline), logo.png aus assets/logo.png.b64 dekodiert.
 # ---------------------------------------------------------------------------
 FROM build AS plugin
 ARG JELLYFIN_VERSION
+ARG PLUGIN_VERSION
+ARG PLUGIN_OWNER
 
 RUN dotnet publish Jellyfin.Plugin.SpecialsOrderGuard/Jellyfin.Plugin.SpecialsOrderGuard.csproj \
         -c Release \
@@ -70,21 +82,12 @@ RUN dotnet publish Jellyfin.Plugin.SpecialsOrderGuard/Jellyfin.Plugin.SpecialsOr
 
 RUN mkdir -p /out/SpecialsOrderGuard \
     && cp /publish/Jellyfin.Plugin.SpecialsOrderGuard.dll /out/SpecialsOrderGuard/ \
-    && cat > /out/SpecialsOrderGuard/meta.json <<'META'
-{
-  "guid": "9f3b1e7a-6c24-4d5b-b0a1-2e8d4c7f5a19",
-  "name": "SpecialsOrderGuard",
-  "version": "1.0.0.0",
-  "targetAbi": "12.4.0.0",
-  "framework": "net10.0",
-  "description": "Specials pruefen und automatisch korrekt einsortieren",
-  "category": "General",
-  "owner": "specialsorderguard",
-  "artifacts": ["Jellyfin.Plugin.SpecialsOrderGuard.dll"]
-}
-META
-
-RUN ls -la /out/SpecialsOrderGuard
+    && base64 -d assets/logo.png.b64 > /out/SpecialsOrderGuard/logo.png \
+    && sed -e "s/@VERSION@/${PLUGIN_VERSION}.0/g" \
+           -e "s/@TARGET_ABI@/${JELLYFIN_VERSION}.0/g" \
+           -e "s/@OWNER@/${PLUGIN_OWNER}/g" \
+           assets/meta.json.template > /out/SpecialsOrderGuard/meta.json \
+    && ls -la /out/SpecialsOrderGuard
 
 # ---------------------------------------------------------------------------
 # Stage: package - zusaetzlich ein installierbares ZIP erzeugen
@@ -94,7 +97,7 @@ RUN ls -la /out/SpecialsOrderGuard
 # ergibt (Jellyfin erwartet den Ordnernamen = Plugin-Name).
 # ---------------------------------------------------------------------------
 FROM alpine:3.20 AS package
-ARG PLUGIN_VERSION=1.0.0
+ARG PLUGIN_VERSION
 
 RUN apk add --no-cache zip
 
@@ -106,8 +109,8 @@ RUN zip -r -9 -q /out/SpecialsOrderGuard_${PLUGIN_VERSION}.zip SpecialsOrderGuar
 
 # ---------------------------------------------------------------------------
 # Stage: zip - ein Aufruf, beide Artefakte
-#   dist/SpecialsOrderGuard/          -> Drop-in-Ordner (sofort nutzbar)
-#   dist/SpecialsOrderGuard_1.0.0.zip -> transportables ZIP
+#   dist/SpecialsOrderGuard/          -> Drop-in-Ordner (DLL + meta.json + logo.png)
+#   dist/SpecialsOrderGuard_1.0.0.zip -> transportables ZIP (gleicher Inhalt)
 # ---------------------------------------------------------------------------
 FROM scratch AS zip
 COPY --from=package /out/ /

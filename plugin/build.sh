@@ -3,7 +3,7 @@
 # Baut das Jellyfin-Plugin "SpecialsOrderGuard".
 #
 # Ergebnis in ./dist/:
-#   SpecialsOrderGuard/                 -> Drop-in-Ordner (DLL + meta.json)
+#   SpecialsOrderGuard/                 -> Drop-in-Ordner (DLL + meta.json + logo.png)
 #   SpecialsOrderGuard_<Version>.zip    -> ZIP fuer die Installation
 #
 #   ./build.sh                 -> Tests + Release-Build + ZIP
@@ -14,6 +14,11 @@
 #   JELLYFIN_VERSION (Standard: 12.4.0)  Ziel-Serverversion fuer Jellyfin.Controller/Model
 #   DOTNET_SDK_TAG   (Standard: 10.0)    Docker-Tag des SDK-Images
 #   PLUGIN_VERSION   (Standard: 1.0.0)   Versionsnummer fuer meta.json und ZIP-Dateiname
+#   PLUGIN_OWNER     (Standard: specialsorderguard)  Wert fuer "owner" in meta.json
+#
+# Wer weder Docker noch ein .NET SDK installieren will: die GitHub-Actions-Pipeline
+# (.github/workflows/release.yml) erzeugt dasselbe Paket als Release-ZIP
+# "SpecialsOrderGuard_v<Version>.zip" und pflegt das Repository (manifest.json).
 
 set -euo pipefail
 
@@ -23,6 +28,7 @@ cd "$SCRIPT_DIR"
 JELLYFIN_VERSION="${JELLYFIN_VERSION:-12.4.0}"
 DOTNET_SDK_TAG="${DOTNET_SDK_TAG:-10.0}"
 PLUGIN_VERSION="${PLUGIN_VERSION:-1.0.0}"
+PLUGIN_OWNER="${PLUGIN_OWNER:-specialsorderguard}"
 DIST_DIR="$SCRIPT_DIR/dist"
 SKIP_TESTS=0
 NATIVE=0
@@ -32,7 +38,8 @@ for arg in "$@"; do
     --skip-tests) SKIP_TESTS=1 ;;
     --native)     NATIVE=1 ;;
     -h|--help)
-      sed -n '2,16p' "$0"
+      # Kopfkommentar (bis zur ersten Leerzeile) ausgeben
+      sed -n '2,/^$/p' "$0" | sed '$d'
       exit 0
       ;;
     *)
@@ -64,19 +71,16 @@ if [ "$NATIVE" -eq 1 ]; then
   cp "$DIST_DIR/_publish/Jellyfin.Plugin.SpecialsOrderGuard.dll" "$DIST_DIR/SpecialsOrderGuard/"
   rm -rf "$DIST_DIR/_publish"
 
-  cat > "$DIST_DIR/SpecialsOrderGuard/meta.json" <<META
-{
-  "guid": "9f3b1e7a-6c24-4d5b-b0a1-2e8d4c7f5a19",
-  "name": "SpecialsOrderGuard",
-  "version": "${PLUGIN_VERSION}.0",
-  "targetAbi": "${JELLYFIN_VERSION}.0",
-  "framework": "net10.0",
-  "description": "Specials pruefen und automatisch korrekt einsortieren",
-  "category": "General",
-  "owner": "specialsorderguard",
-  "artifacts": ["Jellyfin.Plugin.SpecialsOrderGuard.dll"]
-}
-META
+  # logo.png als echte PNG-Datei aus der base64-Vorlage (GNU: -d, macOS/BSD: -D)
+  if ! base64 -d assets/logo.png.b64 > "$DIST_DIR/SpecialsOrderGuard/logo.png" 2>/dev/null; then
+    base64 -D assets/logo.png.b64 > "$DIST_DIR/SpecialsOrderGuard/logo.png"
+  fi
+
+  # meta.json aus derselben Vorlage, die auch die GitHub-Actions-Pipeline nutzt
+  sed -e "s/@VERSION@/${PLUGIN_VERSION}.0/g" \
+      -e "s/@TARGET_ABI@/${JELLYFIN_VERSION}.0/g" \
+      -e "s/@OWNER@/${PLUGIN_OWNER}/g" \
+      assets/meta.json.template > "$DIST_DIR/SpecialsOrderGuard/meta.json"
 
   ZIP_NAME="SpecialsOrderGuard_${PLUGIN_VERSION}.zip"
 
@@ -122,6 +126,7 @@ else
     --build-arg "JELLYFIN_VERSION=$JELLYFIN_VERSION" \
     --build-arg "DOTNET_SDK_TAG=$DOTNET_SDK_TAG" \
     --build-arg "PLUGIN_VERSION=$PLUGIN_VERSION" \
+    --build-arg "PLUGIN_OWNER=$PLUGIN_OWNER" \
     .
 fi
 
@@ -141,3 +146,6 @@ echo "  docker restart <container>"
 echo
 echo "Danach Server neu starten und die Konfigurationsseite unter"
 echo "Dashboard > Plugins > SpecialsOrderGuard oeffnen."
+echo
+echo "Ohne lokale Tools (fertiges Release-ZIP + Jellyfin-Repository):"
+echo "  Workflow .github/workflows/release.yml starten (Tag v* pushen oder manuell)"

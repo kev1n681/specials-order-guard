@@ -27,7 +27,7 @@ services:
     volumes:
       - ./config:/config
       - ./media:/media
-      # Nur die Plugin-DLL + meta.json einbinden, nicht den kompletten Build-Ordner.
+      # Nur das Drop-in-Paket (DLL + meta.json + logo.png) einbinden, nicht den Build-Ordner.
       - ./dist/SpecialsOrderGuard:/config/plugins/SpecialsOrderGuard:ro
     # Optional: KI-Endpoint auf dem Host erreichbar machen (Beispiel Ollama auf Port 11434).
     extra_hosts:

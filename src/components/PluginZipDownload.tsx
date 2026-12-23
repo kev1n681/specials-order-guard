@@ -36,7 +36,7 @@ export function PluginZipDownload() {
       ? "ZIP wird erstellt …"
       : status === "done"
         ? "Erneut herunterladen"
-        : "Plugin-ZIP herunterladen";
+        : "Projekt-ZIP herunterladen";
 
   return (
     <div className="rounded-2xl border border-white/10 border-l-2 border-l-[#aa5cc3] bg-[#23232c] p-5 sm:p-6">
@@ -50,9 +50,12 @@ export function PluginZipDownload() {
               SpecialsOrderGuard {PLUGIN_VERSION} · Projekt-ZIP
             </h2>
             <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-[#a9a6b8]">
-              Komplettes Plugin-Projekt als Archiv: C#-Quellen, Konfigurationsseite,
-              Dockerfile, Build-Skripte, Tests und README. Kein Kopieren von Hand, keine
-              Terminal-Befehle zum Zusammenstellen.
+              Komplettes Projekt als Archiv: C#-Quellen, Konfigurationsseite, Tests,
+              Dockerfile, Build-Skripte, README, Release-Workflow{" "}
+              (<span className="font-mono">.github/</span>),{" "}
+              <span className="font-mono">manifest.json</span> und Logo. Das Archiv ist
+              direkt nach GitHub pushbar – danach erzeugt der Workflow das kompilierte
+              Release-ZIP.
             </p>
           </div>
         </div>
@@ -88,7 +91,10 @@ export function PluginZipDownload() {
         bzw. <span className="font-mono">docker build --target zip .</span>) - eine
         .NET-Assembly laesst sich nicht im Browser erzeugen. Der Ordner{" "}
         <span className="font-mono">dist/SpecialsOrderGuard/</span> ist danach direkt
-        einsetzbar.
+        einsetzbar. Wer weder Docker noch ein .NET SDK installieren will, nutzt stattdessen
+        die mitgelieferte GitHub-Actions-Pipeline{" "}
+        (<span className="font-mono">.github/workflows/release.yml</span>): sie liefert das
+        kompilierte Release-ZIP und pflegt das Jellyfin-Repository automatisch.
       </p>
 
       <div aria-live="polite" className="mt-3 min-h-[20px]">

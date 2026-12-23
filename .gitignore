@@ -29,3 +29,10 @@ dist-ssr
 /playwright/.cache/
 .last-run.json
 .dyad/
+
+# .NET-Buildausgaben des Plugins
+plugin/**/bin/
+plugin/**/obj/
+
+# Die Solution des Plugins gehoert ins Repository (Ausnahme zur *.sln-Regel oben)
+!/plugin/SpecialsOrderGuard.sln

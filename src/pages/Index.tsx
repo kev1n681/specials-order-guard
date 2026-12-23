@@ -24,12 +24,47 @@ import {
   RotateCcw,
   ShieldCheck,
   Terminal,
+  Upload,
 } from "lucide-react";
 import { showError, showSuccess } from "@/utils/toast";
 
 type Snippet = { label: string; code: string };
 
+const REPO_MANIFEST_URL =
+  "https://raw.githubusercontent.com/<DEIN-NAME>/<DEIN-REPO>/main/manifest.json";
+
+const RELEASE_STEPS: Snippet[] = [
+  {
+    label: "Repository auf GitHub anlegen und hochladen",
+    code:
+      'git init\ngit add .\ngit commit -m "SpecialsOrderGuard"\ngit branch -M main\ngit remote add origin https://github.com/<DEIN-NAME>/<DEIN-REPO>.git\ngit push -u origin main',
+  },
+  {
+    label: "Release-Workflow starten",
+    code:
+      "# Auf GitHub: Actions -> Release -> Run workflow (Version z. B. 1.0.0)\n# oder automatisch per Tag:\ngit tag v1.0.0\ngit push origin v1.0.0",
+  },
+  {
+    label: "ZIP-Download nutzen ODER als Repository einbinden",
+    code:
+      "# 3a) Release-Seite -> SpecialsOrderGuard_v1.0.0.zip herunterladen\n#     Inhalt nach .../plugins/SpecialsOrderGuard/ entpacken, Jellyfin neu starten\n\n# 3b) Dashboard -> Plugins -> Repositorien -> +\nhttps://raw.githubusercontent.com/<DEIN-NAME>/<DEIN-REPO>/main/manifest.json",
+  },
+];
+
+const PIPELINE_FACTS = [
+  "Ausloeser: Push eines Tags v* oder manuell ueber Actions -> Release -> Run workflow.",
+  "actions/setup-dotnet installiert SDK 10.0.x passend zu net10.0, Build im Release-Modus.",
+  "Vor dem Packen wird logo.png als echtes PNG geprueft und die MD5-Checksumme berechnet.",
+  "Der Workflow bricht ab, wenn das ZIP nicht genau 3 Eintraege hat.",
+  "manifest.json wird automatisch mit version, changelog, targetAbi, sourceUrl, checksum und timestamp aktualisiert und auf main zurueck committet.",
+];
+
 const BUILD_SNIPPETS: Snippet[] = [
+  {
+    label: "Release ohne lokale Tools (GitHub Actions)",
+    code:
+      "# .github/workflows/release.yml\n\ngit tag v1.0.0\ngit push origin v1.0.0        # startet den Workflow automatisch\n\n# oder auf GitHub: Actions -> Release -> Run workflow\n#\n# Ergebnis:\n#   Release-ZIP  SpecialsOrderGuard_v1.0.0.zip  (DLL + meta.json + logo.png)\n#   manifest.json mit sourceUrl, checksum, timestamp",
+  },
   {
     label: "Tests im Container",
     code: "cd plugin\ndocker build --target test .",
@@ -55,12 +90,20 @@ const BUILD_SNIPPETS: Snippet[] = [
   },
 ];
 
-const FILE_TREE = `plugin/
+const FILE_TREE = `Repo-Root (Release-Pipeline)
+├── .github/workflows/release.yml    # Build, ZIP (3 Dateien), MD5, Release, manifest.json
+├── manifest.json                    # Jellyfin-Repository (wird vom Workflow gepflegt)
+└── logo.png                         # Plugin-Icon im Root (vom Workflow erzeugt, imageUrl)
+
+plugin/
 ├── build.yaml                       # Manifest fuer Jellyfin-Packaging
 ├── build.sh / build.ps1             # Build-Skripte (Ordner + ZIP)
 ├── Dockerfile                       # build / test / plugin / package / zip / artifacts
 ├── docker-compose.example.yml
 ├── SpecialsOrderGuard.sln
+├── assets/
+│   ├── meta.json.template           # einzige Quelle fuer meta.json (@VERSION@, @TARGET_ABI@, @OWNER@)
+│   └── logo.png.b64                 # 256x256-PNG als base64 -> wird zu logo.png dekodiert
 ├── Jellyfin.Plugin.SpecialsOrderGuard/
 │   ├── Plugin.cs                    # BasePlugin, Datenordner, ConfigPage
 │   ├── PluginServiceRegistrator.cs  # DI-Registrierung
@@ -84,17 +127,27 @@ const FILE_TREE = `plugin/
     └── …Tests.cs                    # xUnit`;
 
 const INSTALL_STEPS = [
-  "Projekt-ZIP ueber den Button oben herunterladen und entpacken – darin liegen alle Quellen, das Dockerfile und die Build-Skripte.",
-  "Artefakt bauen: ./build.sh (oder docker build --target zip --output type=local,dest=./dist .) erzeugt dist/SpecialsOrderGuard/ mit DLL + meta.json sowie das Installations-ZIP.",
-  "Variante A: dist/SpecialsOrderGuard_1.0.0.zip nach <Jellyfin-Konfigurationsordner>/plugins/ entpacken (enthaelt bereits den Ordner SpecialsOrderGuard/).",
-  "Variante B: Ordner dist/SpecialsOrderGuard/ nach .../plugins/ kopieren. Im Docker-Container: docker cp dist/SpecialsOrderGuard <container>:/config/plugins/",
-  "Jellyfin neu starten (docker restart <container>).",
-  "Dashboard → Plugins → SpecialsOrderGuard → Einstellungen oeffnen.",
+  "Empfohlen: Repository zu GitHub pushen und den Release-Workflow starten (Actions → Release → Run workflow). Ergebnis ist SpecialsOrderGuard_v1.0.0.zip mit genau drei Dateien: DLL, meta.json und logo.png.",
+  "Variante A (ZIP): Release-ZIP herunterladen und nach <Jellyfin-Konfigurationsordner>/plugins/SpecialsOrderGuard/ entpacken.",
+  "Variante B (Repository): Dashboard → Plugins → Repositorien → + und die Raw-URL der manifest.json eintragen – danach erscheint das Plugin im Katalog und laesst sich inklusive Updates installieren.",
+  "Variante C (selbst bauen): Projekt-ZIP ueber den Button oben herunterladen – darin liegen Plugin-Quellen, Release-Workflow, manifest.json und Build-Skripte. ./build.sh (oder docker build --target zip --output type=local,dest=./dist .) erzeugt dist/SpecialsOrderGuard/ und ein Installations-ZIP.",
+  "Im Docker-Container ohne ZIP: docker cp dist/SpecialsOrderGuard <container>:/config/plugins/ und docker restart <container>.",
+  "Jellyfin neu starten und Dashboard → Plugins → SpecialsOrderGuard → Einstellungen oeffnen.",
 ];
 
 const INSTALL_SNIPPETS: Snippet[] = [
   {
-    label: "ZIP installieren",
+    label: "Release-ZIP (GitHub Actions)",
+    code:
+      "# Workflow starten: git tag v1.0.0 && git push origin v1.0.0\n# ZIP von der Release-Seite laden:\nunzip SpecialsOrderGuard_v1.0.0.zip -d /pfad/zu/jellyfin/config/plugins/SpecialsOrderGuard/\ndocker restart <container>",
+  },
+  {
+    label: "Als Repository eintragen",
+    code:
+      "Dashboard -> Plugins -> Repositorien -> +\nhttps://raw.githubusercontent.com/<DEIN-NAME>/<DEIN-REPO>/main/manifest.json\n\n# danach: Katalog -> SpecialsOrderGuard -> Installieren",
+  },
+  {
+    label: "Lokales ZIP installieren",
     code:
       "cd plugin\nDOCKER_BUILDKIT=1 docker build --target zip --output type=local,dest=./dist .\nunzip dist/SpecialsOrderGuard_1.0.0.zip -d /pfad/zu/jellyfin/config/plugins/",
   },
@@ -272,6 +325,86 @@ const Index = () => {
           </div>
         </div>
 
+        <section className="mt-8">
+          <div className="rounded-2xl border border-white/10 border-l-2 border-l-[#00a4dc] bg-[#23232c] p-5 sm:p-6">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00a4dc]/15">
+                <Upload className="h-4 w-4 text-[#9fdcf5]" />
+              </span>
+              <h2 className="text-lg font-semibold">
+                Ohne lokales .NET SDK, ohne eigenes Docker-Kompilieren
+              </h2>
+            </div>
+            <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-[#a9a6b8]">
+              Eine .NET-Assembly kann nicht im Browser entstehen – der komplette Build laeuft
+              deshalb in{" "}
+              <span className="font-mono text-[#d8d5e4]">
+                .github/workflows/release.yml
+              </span>{" "}
+              auf einem GitHub-Runner. Ergebnis sind ein fertiges Release-ZIP
+              (<span className="font-mono text-[#d8d5e4]">SpecialsOrderGuard_v&lt;Version&gt;.zip</span>
+              ) und ein echtes Jellyfin-Plugin-Repository samt{" "}
+              <span className="font-mono text-[#d8d5e4]">manifest.json</span>.
+            </p>
+
+            <ol className="mt-5 space-y-4">
+              {RELEASE_STEPS.map((step, index) => (
+                <li key={step.label} className="flex flex-col gap-2 sm:flex-row sm:gap-4">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#00a4dc]/20 text-[13px] font-semibold text-[#9fdcf5]">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13.5px] font-semibold text-[#eceaf3]">
+                      {step.label}
+                    </div>
+                    <div className="mt-2">
+                      <CodeBlock code={step.code} />
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-white/10 bg-[#1d1d25] p-4">
+                <div className="text-[12px] font-semibold uppercase tracking-wider text-[#7d7a8c]">
+                  Inhalt des Release-ZIP
+                </div>
+                <ul className="mt-2 space-y-1 font-mono text-[12.5px] text-[#d8d5e4]">
+                  <li>Jellyfin.Plugin.SpecialsOrderGuard.dll</li>
+                  <li>meta.json</li>
+                  <li>logo.png</li>
+                </ul>
+                <p className="mt-2 text-[12px] leading-relaxed text-[#7d7a8c]">
+                  Genau drei Dateien: keine Quelldateien, keine Server-Assemblies, keine
+                  PDB-Dateien.
+                </p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[#1d1d25] p-4">
+                <div className="text-[12px] font-semibold uppercase tracking-wider text-[#7d7a8c]">
+                  Repository-URL fuer Jellyfin
+                </div>
+                <p className="mt-2 break-all font-mono text-[12px] leading-relaxed text-[#9fdcf5]">
+                  {REPO_MANIFEST_URL}
+                </p>
+                <p className="mt-2 text-[12px] leading-relaxed text-[#7d7a8c]">
+                  Dashboard → Plugins → Repositorien →{" "}
+                  <span className="font-mono text-[#d8d5e4]">+</span>
+                </p>
+              </div>
+            </div>
+
+            <ul className="mt-4 space-y-1.5">
+              {PIPELINE_FACTS.map((fact) => (
+                <li key={fact} className="flex gap-2 text-[12.5px] leading-relaxed text-[#a9a6b8]">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <span>{fact}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
         <section className="mt-10">
           <h2 className="flex items-center gap-2 text-lg font-semibold">
             <GitBranch className="h-4 w-4 text-[#aa5cc3]" />
@@ -376,9 +509,9 @@ const Index = () => {
                   <span className="font-mono">
                     Jellyfin.Plugin.SpecialsOrderGuard.dll
                   </span>{" "}
-                  (plus meta.json). Mitgelieferte Server-Assemblies fuehren zu
-                  Versionskonflikten – der Docker-Build kopiert deshalb gezielt nur die
-                  Plugin-DLL.
+                  (plus meta.json und logo.png). Mitgelieferte Server-Assemblies fuehren zu
+                  Versionskonflikten – Build-Skript und Workflow kopieren deshalb gezielt nur
+                  die Plugin-DLL.
                 </p>
               </div>
 

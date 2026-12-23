@@ -1,15 +1,28 @@
 import JSZip from "jszip";
 
 /**
- * Alle Dateien des Plugin-Projekts werden zur Build-Zeit als Rohtext eingebettet,
+ * Alle Dateien des Projekts werden zur Build-Zeit als Rohtext eingebettet,
  * damit das ZIP im Browser erzeugt werden kann - ohne Server und ohne zusaetzliche
  * Anfragen an den Entwicklungsserver.
+ *
+ * Enthalten sind das Plugin-Projekt (plugin/) und die Dateien der Release-Pipeline
+ * (.github/workflows/release.yml, manifest.json, README.md) - das Archiv ist damit
+ * direkt nach GitHub pushbar.
  */
-const rawModules = import.meta.glob(["/plugin/**/*", "/plugin/.dockerignore"], {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>;
+const rawModules = import.meta.glob(
+  [
+    "/plugin/**/*",
+    "/plugin/.dockerignore",
+    "/.github/workflows/release.yml",
+    "/manifest.json",
+    "/README.md",
+  ],
+  {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  },
+) as Record<string, string>;
 
 /** Build-Ausgaben gehoeren nicht ins Quell-Archiv. */
 const IGNORED = /(^|\/)(dist|bin|obj|node_modules|\.git)\//;
@@ -25,7 +38,9 @@ const encoder = new TextEncoder();
 export function collectPluginFiles(): BundleFile[] {
   return Object.entries(rawModules)
     .map(([absolute, content]) => ({
-      path: absolute.replace(/^\/plugin\//, ""),
+      // Pfad relativ zum Projekt-Root: "plugin/..." bleibt "plugin/...", damit das
+      // Archiv dieselbe Struktur hat wie das Repository.
+      path: absolute.replace(/^\//, ""),
       content,
       bytes: encoder.encode(content as string).length,
     }))

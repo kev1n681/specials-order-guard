@@ -4,11 +4,15 @@
 
 .DESCRIPTION
     Ergebnis in .\dist\:
-      SpecialsOrderGuard\                 -> Drop-in-Ordner (DLL + meta.json)
+      SpecialsOrderGuard\                 -> Drop-in-Ordner (DLL + meta.json + logo.png)
       SpecialsOrderGuard_<Version>.zip    -> ZIP fuer die Installation
 
     Standardmaessig wird ein Docker-Multi-Stage-Build verwendet, damit kein lokales .NET SDK
     benoetigt wird. Mit -Native wird stattdessen das lokale dotnet SDK genutzt.
+
+    Wer weder Docker noch ein .NET SDK installieren will, nutzt die GitHub-Actions-Pipeline
+    (.github/workflows/release.yml): sie erzeugt dasselbe Paket als Release-ZIP
+    "SpecialsOrderGuard_v<Version>.zip" und pflegt das Repository (manifest.json).
 
 .PARAMETER SkipTests
     Ueberspringt die xUnit-Testsuite.
@@ -25,6 +29,9 @@
 .PARAMETER PluginVersion
     Versionsnummer fuer meta.json und ZIP-Dateiname. Standard: 1.0.0
 
+.PARAMETER PluginOwner
+    Wert fuer "owner" in meta.json. Standard: specialsorderguard
+
 .EXAMPLE
     .\build.ps1
     .\build.ps1 -SkipTests
@@ -36,7 +43,8 @@ param(
     [switch]$Native,
     [string]$JellyfinVersion = '12.4.0',
     [string]$DotnetSdkTag = '10.0',
-    [string]$PluginVersion = '1.0.0'
+    [string]$PluginVersion = '1.0.0',
+    [string]$PluginOwner = 'specialsorderguard'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -82,22 +90,18 @@ if ($Native) {
     Copy-Item (Join-Path $publishDir 'Jellyfin.Plugin.SpecialsOrderGuard.dll') $target
     Remove-Item -Recurse -Force $publishDir
 
-    $meta = [ordered]@{
-        guid        = '9f3b1e7a-6c24-4d5b-b0a1-2e8d4c7f5a19'
-        name        = 'SpecialsOrderGuard'
-        version     = "$PluginVersion.0"
-        targetAbi   = "$JellyfinVersion.0"
-        framework   = 'net10.0'
-        description = 'Specials pruefen und automatisch korrekt einsortieren'
-        category    = 'General'
-        owner       = 'specialsorderguard'
-        artifacts   = @('Jellyfin.Plugin.SpecialsOrderGuard.dll')
-    }
+    # logo.png als echte PNG-Datei aus der base64-Vorlage
+    $logoBytes = [System.Convert]::FromBase64String([System.IO.File]::ReadAllText((Join-Path $root 'assets/logo.png.b64')))
+    [System.IO.File]::WriteAllBytes((Join-Path $target 'logo.png'), $logoBytes)
+
+    # meta.json aus derselben Vorlage, die auch die GitHub-Actions-Pipeline nutzt
+    $meta = [System.IO.File]::ReadAllText((Join-Path $root 'assets/meta.json.template')).
+        Replace('@VERSION@', "$PluginVersion.0").
+        Replace('@TARGET_ABI@', "$JellyfinVersion.0").
+        Replace('@OWNER@', $PluginOwner)
+
     # WriteAllText schreibt UTF-8 ohne BOM - Jellyfins Manifest-Parser erwartet reines JSON.
-    [System.IO.File]::WriteAllText(
-        (Join-Path $target 'meta.json'),
-        ($meta | ConvertTo-Json -Depth 3)
-    )
+    [System.IO.File]::WriteAllText((Join-Path $target 'meta.json'), $meta)
 
     # Compress-Archive nimmt den Ordner selbst als oberste Ebene auf, sodass ein
     # Entpacken nach <config>\plugins\ direkt <config>\plugins\SpecialsOrderGuard\ ergibt.
@@ -124,7 +128,8 @@ else {
         --output "type=local,dest=$dist" `
         --build-arg "JELLYFIN_VERSION=$JellyfinVersion" `
         --build-arg "DOTNET_SDK_TAG=$DotnetSdkTag" `
-        --build-arg "PLUGIN_VERSION=$PluginVersion" .
+        --build-arg "PLUGIN_VERSION=$PluginVersion" `
+        --build-arg "PLUGIN_OWNER=$PluginOwner" .
     if ($LASTEXITCODE -ne 0) { throw 'Build fehlgeschlagen.' }
 }
 
@@ -135,3 +140,6 @@ Write-Host ''
 Write-Host "Installation mit ZIP:  Expand-Archive -Path '$zipPath' -DestinationPath '<Jellyfin-Konfigurationsordner>\plugins' -Force"
 Write-Host 'Installation ohne ZIP: Ordner dist\SpecialsOrderGuard\ nach <Jellyfin-Konfigurationsordner>\plugins\ kopieren'
 Write-Host 'Danach Server neu starten und Dashboard > Plugins > SpecialsOrderGuard oeffnen.'
+Write-Host ''
+Write-Host 'Ohne lokale Tools (fertiges Release-ZIP + Jellyfin-Repository):' -ForegroundColor Cyan
+Write-Host '  Workflow .github/workflows/release.yml starten (Tag v* pushen oder manuell)'

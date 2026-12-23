@@ -19,6 +19,56 @@ richtige Stelle der Wiedergabereihenfolge einsortiert.
 
 ---
 
+## Schnellstart ohne lokale Tools (empfohlen)
+
+Der komplette Build laeuft in **GitHub Actions** - es wird **kein lokales .NET SDK** und
+**kein lokales Docker** benoetigt. Ergebnis sind ein fertiges Release-ZIP und ein echtes
+Jellyfin-Plugin-Repository. Details: [Abschnitt 2.3](#23-github-actions-release-ohne-lokales-sdk-ohne-docker).
+
+**Schritt 1 - Repository auf GitHub anlegen und hochladen**
+
+```bash
+git init
+git add .
+git commit -m "SpecialsOrderGuard"
+git branch -M main
+git remote add origin https://github.com/<DEIN-NAME>/<DEIN-REPO>.git
+git push -u origin main
+```
+
+**Schritt 2 - Release-Workflow starten**
+
+Auf GitHub: *Actions* -> **Release** -> *Run workflow* (Version z. B. `1.0.0`).
+Alternativ einen Tag pushen - dann startet der Workflow automatisch:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Der Workflow baut das Plugin, packt `Jellyfin.Plugin.SpecialsOrderGuard.dll`, `meta.json`
+und `logo.png` in `SpecialsOrderGuard_v1.0.0.zip`, berechnet die MD5-Pruefsumme, legt das
+Release an und traegt Version, `sourceUrl`, `checksum` und `timestamp` automatisch in die
+`manifest.json` ein.
+
+**Schritt 3 - Ergebnis nutzen (beides ist moeglich)**
+
+* **3a - ZIP-Download:** Auf der Release-Seite `SpecialsOrderGuard_v1.0.0.zip`
+  herunterladen, den Inhalt nach
+  `<Jellyfin-Konfigurationsordner>/plugins/SpecialsOrderGuard/` entpacken und Jellyfin
+  neu starten.
+* **3b - Als Repository:** Dashboard -> **Plugins** -> **Repositorien** -> `+` und diese
+  URL eintragen:
+
+  ```text
+  https://raw.githubusercontent.com/<DEIN-NAME>/<DEIN-REPO>/main/manifest.json
+  ```
+
+  Danach erscheint **SpecialsOrderGuard** im Plugin-Katalog und laesst sich - inklusive
+  Updates - direkt installieren.
+
+---
+
 ## 1. Voraussetzungen
 
 | Komponente | Version |
@@ -26,6 +76,11 @@ richtige Stelle der Wiedergabereihenfolge einsortiert.
 | Jellyfin Server | 12.4 (`targetAbi 12.4.0.0`) |
 | .NET | net10.0 |
 | Docker (fuer den Container-Build) | 20.10+ mit BuildKit |
+
+Ein lokales .NET SDK **oder** Docker brauchst du nur, wenn du selbst baust. Empfohlen ist
+der Release-Weg ueber GitHub Actions
+([Abschnitt 2.3](#23-github-actions-release-ohne-lokales-sdk-ohne-docker)) - dort genuegt
+ein GitHub-Account, kompiliert wird auf dem Runner.
 
 Die NuGet-Pakete `Jellyfin.Controller` und `Jellyfin.Model` werden in der Version
 `$(JellyfinVersion)` referenziert (Standard `12.4.0`). Fuer andere Serverversionen:
@@ -65,7 +120,8 @@ Ergebnis:
 ```
 dist/SpecialsOrderGuard/
 ├── Jellyfin.Plugin.SpecialsOrderGuard.dll
-└── meta.json
+├── meta.json
+└── logo.png
 ```
 
 **Mit ZIP-Datei** (zusaetzlich ein installierbares Archiv erzeugen):
@@ -85,9 +141,15 @@ Ergebnis:
 dist/
 ├── SpecialsOrderGuard/
 │   ├── Jellyfin.Plugin.SpecialsOrderGuard.dll
-│   └── meta.json
+│   ├── meta.json
+│   └── logo.png
 └── SpecialsOrderGuard_1.0.0.zip
 ```
+
+`meta.json` wird aus `assets/meta.json.template` erzeugt (dieselbe Vorlage nutzt auch die
+GitHub-Actions-Pipeline), `logo.png` aus `assets/logo.png.b64` dekodiert. Der Ordner
+`dist/SpecialsOrderGuard/` entspricht inhaltlich exakt dem Release-ZIP - nur die
+Archivstruktur unterscheidet sich (siehe [Abschnitt 3](#3-installation)).
 
 **Ohne BuildKit** (klassischer Weg):
 
@@ -117,8 +179,8 @@ docker run --rm -v "$PWD/dist:/dist" alpine:3.20 sh -c \
 ```
 
 Die Skripte legen immer **beides** an: den Drop-in-Ordner `dist/SpecialsOrderGuard/`
-und das ZIP `dist/SpecialsOrderGuard_1.0.0.zip`. Version und Ziel-AbI lassen sich
-ueberschreiben:
+und das ZIP `dist/SpecialsOrderGuard_1.0.0.zip` - jeweils mit DLL, `meta.json` und
+`logo.png`. Version, Ziel-AbI und Owner lassen sich ueberschreiben:
 
 ```bash
 PLUGIN_VERSION=1.1.0 JELLYFIN_VERSION=12.4.0 ./build.sh
@@ -136,14 +198,81 @@ dotnet publish Jellyfin.Plugin.SpecialsOrderGuard/Jellyfin.Plugin.SpecialsOrderG
   -c Release -o ./dist/SpecialsOrderGuard
 ```
 
+### 2.3 GitHub Actions: Release ohne lokales SDK, ohne Docker
+
+Der Workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml) erzeugt
+das fertige Paket. Eine .NET-Assembly kann nicht im Browser entstehen - deshalb passiert
+der Build auf einem GitHub-Runner.
+
+**Ausloeser**
+
+| Ausloeser | Version |
+|---|---|
+| Push eines Tags `v*` | Tag ohne `v`: `v1.2.0` -> `1.2.0` |
+| *Actions* -> *Release* -> *Run workflow* | Feld `version` (leer = `1.0.0`), optional `changelog` |
+
+**Ablauf des Workflows**
+
+1. `actions/setup-dotnet` installiert SDK `10.0.x` (passend zu `TargetFramework net10.0`).
+2. `dotnet publish -c Release -p:JellyfinVersion=12.4.0`.
+3. In ein leeres Staging-Verzeichnis werden **genau drei Dateien** kopiert:
+   die Plugin-DLL, `meta.json` (aus `assets/meta.json.template`) und `logo.png`
+   (aus `assets/logo.png.b64`). Quelldateien, Server-Assemblies (`Jellyfin.*`,
+   `Microsoft.Extensions.*`) und PDB-Dateien landen nie im Paket.
+4. Das Logo wird vor dem Packen als echtes PNG geprueft
+   (Signatur, Chunk-CRCs, entpackbare Bilddaten).
+5. ZIP `SpecialsOrderGuard_v<Version>.zip` - flach, ohne Unterordner - plus
+   **MD5-Pruefsumme**. Der Workflow bricht ab, wenn das ZIP nicht exakt 3 Eintraege hat.
+6. GitHub-Release mit dem ZIP als Download-Asset (ein erneuter Lauf ersetzt das Asset).
+7. `manifest.json` wird um den neuen Versions-Eintrag ergaenzt (`version`, `changelog`,
+   `targetAbi`, `sourceUrl`, `checksum`, `timestamp`) und zusammen mit `logo.png`
+   automatisch auf den Default-Branch (`main`) zurueck committet.
+
+**Anpassen:** Jellyfin-Version, SDK-Version und Pfade stehen gesammelt im `env`-Block des
+Workflows (`JELLYFIN_VERSION`, `DOTNET_SDK_VERSION`, `PLUGIN_NAME`, `PLUGIN_DLL`,
+`PLUGIN_PROJECT`, `META_TEMPLATE`, `LOGO_SOURCE`).
+
+**Wichtig:** `manifest.json` ist im Auslieferungszustand leer (`versions: []`). Erst nach
+dem ersten Release-Lauf steht eine echte Version mit `sourceUrl` und `checksum` darin -
+die Repository-URL also erst danach in Jellyfin eintragen (siehe Schritt 3b oben).
+
+**Oeffentliches Repository:** Die Raw-URL (`raw.githubusercontent.com`) ist nur bei einem
+oeffentlichen Repository ohne Anmeldung erreichbar. Ist das Repository privat, funktioniert
+der ZIP-Weg (3a) - fuer das Repository muesste Jellyfin zusaetzlich einen Token mitbekommen.
+
+**Dateien, die zur Pipeline gehoeren**
+
+| Datei | Zweck |
+|---|---|
+| `.github/workflows/release.yml` | Build, ZIP, MD5, Release, Manifest-Update |
+| `manifest.json` (Repo-Root) | Jellyfin-Repository, wird vom Workflow gepflegt |
+| `plugin/assets/meta.json.template` | einzige Quelle fuer `meta.json` (`@VERSION@`, `@TARGET_ABI@`, `@OWNER@`) |
+| `plugin/assets/logo.png.b64` | 256x256-PNG als base64 (Git-freundlich, wird zu `logo.png` dekodiert) |
+| `logo.png` (Repo-Root) | wird vom Workflow erzeugt und fuer `imageUrl` verwendet |
+
 ---
 
 ## 3. Installation
 
 ### Variante A: ZIP-Datei
 
+Der Inhalt beider ZIP-Varianten ist identisch (DLL + `meta.json` + `logo.png`), nur die
+Ordnerstruktur im Archiv unterscheidet sich:
+
+| ZIP | Struktur im Archiv | Entpacken nach |
+|---|---|---|
+| `SpecialsOrderGuard_v1.0.0.zip` (GitHub-Release, empfohlen) | flach, 3 Dateien | `.../plugins/SpecialsOrderGuard/` |
+| `SpecialsOrderGuard_1.0.0.zip` (lokaler Build `--target zip`) | Ordner `SpecialsOrderGuard/` | `.../plugins/` |
+
+**Release-ZIP (Download von der Release-Seite):**
+
 ```bash
-# ZIP erzeugen
+unzip SpecialsOrderGuard_v1.0.0.zip -d /pfad/zu/jellyfin/config/plugins/SpecialsOrderGuard/
+```
+
+**ZIP selbst bauen:**
+
+```bash
 cd plugin
 DOCKER_BUILDKIT=1 docker build --target zip --output type=local,dest=./dist .
 
@@ -151,7 +280,7 @@ DOCKER_BUILDKIT=1 docker build --target zip --output type=local,dest=./dist .
 unzip dist/SpecialsOrderGuard_1.0.0.zip -d /pfad/zu/jellyfin/config/plugins/
 ```
 
-Das ZIP enthaelt als oberste Ebene den Ordner `SpecialsOrderGuard/`, deshalb
+Das lokale ZIP enthaelt als oberste Ebene den Ordner `SpecialsOrderGuard/`, deshalb
 landet der Inhalt nach dem Entpacken automatisch in
 `.../plugins/SpecialsOrderGuard/` - der Ordnername muss dem Plugin-Namen
 entsprechen.
@@ -430,6 +559,16 @@ Abgedeckt sind unter anderem:
 
 ## 11. Projektstruktur
 
+Repo-Root (alles, was die Release-Pipeline braucht):
+
+```
+.github/workflows/release.yml        # Build, ZIP, MD5, Release, manifest.json
+manifest.json                        # Jellyfin-Repository (wird vom Workflow gepflegt)
+logo.png                             # Plugin-Icon (wird vom Workflow erzeugt, fuer imageUrl)
+```
+
+Plugin-Projekt (inkl. der Vorlagen aus `plugin/assets/`):
+
 ```
 plugin/
 ├── README.md
@@ -438,6 +577,9 @@ plugin/
 ├── Dockerfile                       # Multi-Stage: build / test / plugin / package / zip / artifacts
 ├── docker-compose.example.yml
 ├── SpecialsOrderGuard.sln
+├── assets/
+│   ├── meta.json.template           # einzige Quelle fuer meta.json (@VERSION@, @TARGET_ABI@, @OWNER@)
+│   └── logo.png.b64                 # 256x256-PNG als base64 -> wird zu logo.png dekodiert
 ├── Jellyfin.Plugin.SpecialsOrderGuard/
 │   ├── Jellyfin.Plugin.SpecialsOrderGuard.csproj
 │   ├── Plugin.cs                    # BasePlugin, Datenordner, ConfigPage

@@ -1,0 +1,353 @@
+name: Release
+
+# Baut das Plugin ohne lokales .NET SDK / ohne Docker, erzeugt das Release-ZIP
+# (ausschliesslich Jellyfin.Plugin.SpecialsOrderGuard.dll, meta.json und logo.png),
+# berechnet die MD5-Pruefsumme, legt das GitHub-Release an und traegt die neue
+# Version automatisch in manifest.json (Jellyfin-Repository) ein.
+#
+# Ausloeser:
+#   * Push eines Tags "v*"  -> Version = Tag ohne "v" (v1.0.0 -> 1.0.0)
+#   * manuell: Actions -> "Release" -> "Run workflow"
+#
+# Wenn sich Jellyfin-Version oder SDK aendern, nur die Werte unter "env" anpassen.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version ohne fuehrendes v (z. B. 1.0.0)"
+        required: false
+        default: ""
+      changelog:
+        description: "Changelog-Eintrag fuer diese Version"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_SDK_VERSION: "10.0.x"
+  JELLYFIN_VERSION: "12.4.0"
+  PLUGIN_VERSION_FALLBACK: "1.0.0"
+  PLUGIN_NAME: "SpecialsOrderGuard"
+  PLUGIN_DLL: "Jellyfin.Plugin.SpecialsOrderGuard.dll"
+  PLUGIN_PROJECT: "plugin/Jellyfin.Plugin.SpecialsOrderGuard/Jellyfin.Plugin.SpecialsOrderGuard.csproj"
+  META_TEMPLATE: "plugin/assets/meta.json.template"
+  LOGO_SOURCE: "plugin/assets/logo.png.b64"
+
+jobs:
+  release:
+    name: Build + Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: .NET SDK einrichten
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_SDK_VERSION }}
+
+      - name: Version, Tag und Changelog bestimmen
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_CHANGELOG: ${{ inputs.changelog }}
+        run: |
+          set -euo pipefail
+
+          raw="${INPUT_VERSION}"
+          if [ -z "$raw" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            raw="${GITHUB_REF_NAME}"
+          fi
+          if [ -z "$raw" ]; then
+            raw="${PLUGIN_VERSION_FALLBACK}"
+          fi
+
+          version="${raw#v}"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then
+            echo "::error::Ungueltige Version '$version' - erwartet z. B. 1.0.0"
+            exit 1
+          fi
+
+          # Jellyfin-Manifeste erwarten vierstellige Versionen (1.0.0 -> 1.0.0.0)
+          parts=(${version//./ })
+          while [ "${#parts[@]}" -lt 4 ]; do parts+=("0"); done
+          version4="${parts[0]}.${parts[1]}.${parts[2]}.${parts[3]}"
+
+          changelog="${INPUT_CHANGELOG}"
+          if [ -z "$changelog" ]; then
+            changelog="$(git log -1 --pretty=%s 2>/dev/null || true)"
+          fi
+          if [ -z "$changelog" ]; then
+            changelog="Release v${version}"
+          fi
+
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "version4=${version4}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+          echo "zip_name=${PLUGIN_NAME}_v${version}.zip" >> "$GITHUB_OUTPUT"
+          {
+            echo "changelog<<__CHANGELOG_END__"
+            echo "$changelog"
+            echo "__CHANGELOG_END__"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Version:  ${version} (Manifest: ${version4})"
+          echo "Tag:      v${version}"
+          echo "ZIP:      ${PLUGIN_NAME}_v${version}.zip"
+          echo "Changelog: ${changelog}"
+
+      - name: Plugin im Release-Modus bauen und ZIP packen
+        id: package
+        env:
+          VERSION4: ${{ steps.version.outputs.version4 }}
+          ZIP_NAME: ${{ steps.version.outputs.zip_name }}
+        run: |
+          set -euo pipefail
+
+          if ! command -v zip >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq zip unzip
+          fi
+
+          stage="$RUNNER_TEMP/release"
+          rm -rf "$stage"
+          mkdir -p "$stage"
+
+          # 1) Release-Build
+          echo "==> dotnet publish (Release)"
+          dotnet publish "$PLUGIN_PROJECT" \
+            -c Release \
+            -o "$RUNNER_TEMP/publish" \
+            -p:JellyfinVersion="$JELLYFIN_VERSION"
+
+          # Bewusst nur die Plugin-DLL: die von dotnet publish mitkopierten
+          # Server-Assemblies (Jellyfin.*, Microsoft.Extensions.*) wuerden in
+          # Jellyfin zu Versionskonflikten fuehren.
+          cp "$RUNNER_TEMP/publish/$PLUGIN_DLL" "$stage/$PLUGIN_DLL"
+
+          # 2) Logo als echte PNG-Datei aus der base64-Vorlage
+          base64 -d "$LOGO_SOURCE" > "$stage/logo.png"
+          python3 - "$stage/logo.png" <<'PY'
+          import struct, sys, zlib
+
+          path = sys.argv[1]
+          data = open(path, "rb").read()
+          if data[:8] != b"\x89PNG\r\n\x1a\n":
+              raise SystemExit("logo.png: PNG-Signatur fehlt")
+
+          pos = 8
+          idat = b""
+          width = height = bit_depth = color_type = 0
+          while pos < len(data):
+              length, kind = struct.unpack(">I4s", data[pos:pos + 8])
+              chunk = data[pos + 8:pos + 8 + length]
+              crc = struct.unpack(">I", data[pos + 8 + length:pos + 12 + length])[0]
+              if zlib.crc32(kind + chunk) & 0xFFFFFFFF != crc:
+                  raise SystemExit("logo.png: CRC-Fehler in " + kind.decode())
+              if kind == b"IHDR":
+                  width, height, bit_depth, color_type = struct.unpack(">IIBB", chunk[:10])
+              elif kind == b"IDAT":
+                  idat += chunk
+              pos += 12 + length
+
+          raw = zlib.decompress(idat)
+          expected = height * (1 + (width * bit_depth + 7) // 8)
+          if len(raw) != expected:
+              raise SystemExit("logo.png: %d Bytes Bilddaten erwartet, %d gefunden" % (expected, len(raw)))
+          print("logo.png ok: %dx%d, Bit-Tiefe %d, Farbtyp %d, %d Bytes Datei"
+                % (width, height, bit_depth, color_type, len(data)))
+          PY
+
+          # 3) meta.json aus der gemeinsamen Vorlage
+          sed -e "s/@VERSION@/$VERSION4/g" \
+              -e "s/@TARGET_ABI@/$JELLYFIN_VERSION.0/g" \
+              -e "s/@OWNER@/$GITHUB_REPOSITORY_OWNER/g" \
+              "$META_TEMPLATE" > "$stage/meta.json"
+          if grep -q '@' "$stage/meta.json"; then
+            echo "::error::meta.json enthaelt noch Platzhalter"
+            cat "$stage/meta.json"
+            exit 1
+          fi
+
+          # 4) ZIP (flach, ohne Pfade) + Kontrolle + MD5
+          cd "$stage"
+          rm -f "$ZIP_NAME"
+          zip -X -9 "$ZIP_NAME" "$PLUGIN_DLL" meta.json logo.png
+
+          file_count="$(unzip -Z1 "$ZIP_NAME" | wc -l | tr -d ' ')"
+          if [ "$file_count" != "3" ]; then
+            echo "::error::ZIP enthaelt $file_count Eintraege, erwartet 3"
+            unzip -Z1 "$ZIP_NAME"
+            exit 1
+          fi
+
+          checksum="$(md5sum "$ZIP_NAME" | cut -d ' ' -f1)"
+          echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
+          echo "zip_path=$stage/$ZIP_NAME" >> "$GITHUB_OUTPUT"
+
+          echo "==> Inhalt von $ZIP_NAME"
+          unzip -Z1 "$ZIP_NAME"
+          ls -l "$stage"
+          echo "MD5: $checksum"
+
+      - name: GitHub Release anlegen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          CHECKSUM: ${{ steps.package.outputs.checksum }}
+          ZIP_PATH: ${{ steps.package.outputs.zip_path }}
+          CHANGELOG: ${{ steps.version.outputs.changelog }}
+        run: |
+          set -euo pipefail
+
+          notes="$RUNNER_TEMP/release-notes.md"
+          {
+            echo "## SpecialsOrderGuard ${TAG}"
+            echo
+            echo "${CHANGELOG}"
+            echo
+            echo "### Inhalt des ZIP"
+            echo
+            echo "| Datei | Zweck |"
+            echo "|---|---|"
+            echo "| \`${PLUGIN_DLL}\` | Plugin (net10.0, targetAbi ${JELLYFIN_VERSION}.0) |"
+            echo "| \`meta.json\` | Plugin-Metadaten |"
+            echo "| \`logo.png\` | Icon fuer das Dashboard |"
+            echo
+            echo "MD5: \`${CHECKSUM}\`"
+            echo
+            echo "### Installation ohne Repository"
+            echo
+            echo "1. Dieses ZIP herunterladen."
+            echo "2. Inhalt nach \`<Jellyfin-Konfigurationsordner>/plugins/${PLUGIN_NAME}/\` entpacken."
+            echo "3. Jellyfin neu starten."
+          } > "$notes"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "==> Release ${TAG} existiert bereits - ZIP wird ersetzt"
+            gh release upload "$TAG" "$ZIP_PATH" --clobber
+          else
+            echo "==> Release ${TAG} anlegen"
+            gh release create "$TAG" "$ZIP_PATH" \
+              --target "$GITHUB_SHA" \
+              --title "SpecialsOrderGuard ${TAG}" \
+              --notes-file "$notes"
+          fi
+
+      - name: manifest.json aktualisieren und zurueck committen
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION4: ${{ steps.version.outputs.version4 }}
+          ZIP_NAME: ${{ steps.version.outputs.zip_name }}
+          CHECKSUM: ${{ steps.package.outputs.checksum }}
+          CHANGELOG: ${{ steps.version.outputs.changelog }}
+        run: |
+          set -euo pipefail
+
+          timestamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export TIMESTAMP="$timestamp"
+          export TARGET_ABI="${JELLYFIN_VERSION}.0"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # ZIP und Release liegen ausserhalb des Repos -> Branchwechsel ist gefahrlos
+          git fetch --no-tags origin "$BRANCH"
+          git checkout -B "$BRANCH" "origin/$BRANCH"
+
+          # logo.png im Repo-Root, damit imageUrl (Raw-URL) direkt funktioniert
+          cp "$RUNNER_TEMP/release/logo.png" logo.png
+
+          python3 - <<'PY'
+          import json, os
+
+          with open(os.environ["META_TEMPLATE"], encoding="utf-8") as fh:
+              template = json.load(fh)
+
+          with open("manifest.json", encoding="utf-8") as fh:
+              data = json.load(fh)
+
+          if isinstance(data, dict):
+              data = [data]
+
+          entry = None
+          for item in data:
+              if item.get("guid") == template["guid"]:
+                  entry = item
+                  break
+          if entry is None:
+              entry = {"guid": template["guid"], "name": template["name"], "versions": []}
+              data.append(entry)
+
+          entry["guid"] = template["guid"]
+          entry["name"] = template["name"]
+          entry["description"] = template["description"]
+          entry["overview"] = template["overview"]
+          entry["category"] = template.get("category", "General")
+          entry["owner"] = os.environ["OWNER"]
+          entry["imageUrl"] = "https://raw.githubusercontent.com/%s/%s/logo.png" % (
+              os.environ["REPO"],
+              os.environ["BRANCH"],
+          )
+
+          version_entry = {
+              "version": os.environ["VERSION4"],
+              "changelog": os.environ["CHANGELOG"],
+              "targetAbi": os.environ["TARGET_ABI"],
+              "sourceUrl": "https://github.com/%s/releases/download/%s/%s" % (
+                  os.environ["REPO"],
+                  os.environ["TAG"],
+                  os.environ["ZIP_NAME"],
+              ),
+              "checksum": os.environ["CHECKSUM"],
+              "timestamp": os.environ["TIMESTAMP"],
+          }
+
+          versions = [v for v in entry.get("versions", []) if v.get("version") != version_entry["version"]]
+          versions.insert(0, version_entry)
+          entry["versions"] = versions
+
+          with open("manifest.json", "w", encoding="utf-8") as fh:
+              json.dump(data, fh, indent=2, ensure_ascii=False)
+              fh.write("\n")
+
+          print("manifest.json aktualisiert: %s / %s" % (version_entry["version"], version_entry["checksum"]))
+          PY
+
+          git add manifest.json logo.png
+          if git diff --cached --quiet; then
+            echo "manifest.json und logo.png unveraendert - kein Commit noetig"
+          else
+            git commit -m "chore(release): ${TAG} in manifest.json eingetragen"
+            git push origin "$BRANCH"
+          fi
+
+      - name: Zusammenfassung
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          CHECKSUM: ${{ steps.package.outputs.checksum }}
+          ZIP_NAME: ${{ steps.version.outputs.zip_name }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          {
+            echo "## Release ${VERSION}"
+            echo
+            echo "- ZIP: \`${ZIP_NAME}\`"
+            echo "- MD5: \`${CHECKSUM}\`"
+            echo "- Download: https://github.com/${REPO}/releases/download/v${VERSION}/${ZIP_NAME}"
+            echo "- Repository-URL fuer Jellyfin: https://raw.githubusercontent.com/${REPO}/${BRANCH}/manifest.json"
+          } >> "$GITHUB_STEP_SUMMARY"
