@@ -208,8 +208,12 @@ der Build auf einem GitHub-Runner.
 
 | Ausloeser | Version |
 |---|---|
+| Push auf `main` (jeder Sync) | automatisch: naechste Patch-Version aus `manifest.json` (`1.0.1` -> `1.0.2`) |
 | Push eines Tags `v*` | Tag ohne `v`: `v1.2.0` -> `1.2.0` |
-| *Actions* -> *Release* -> *Run workflow* | Feld `version` (leer = `1.0`), optional `changelog` |
+| *Actions* -> *Release* -> *Run workflow* | Feld `version` (leer = Auto-Erhoehung wie beim Sync), optional `changelog` |
+
+Der Job laeuft nicht fuer Commits des `github-actions[bot]` - sonst wuerde der
+Manifest-Commit am Ende des Workflows einen neuen Release ausloesen (Endlosschleife).
 
 **Ablauf des Workflows**
 

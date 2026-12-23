@@ -45,6 +45,12 @@ Solange der Workflow nicht gelaufen ist, steht in `manifest.json` noch `versions
 Jellyfin kann die Repository-URL dann zwar speichern, aber im Plugin-Katalog erscheint
 nichts.
 
+**Automatisch bei jedem Push auf `main`:** Der Workflow startet seit dem Auto-Trigger
+selbst - ein `git push` bzw. ein Sync aus der IDE genuegt. Die Version wird dann
+automatisch als naechste Patch-Version aus `manifest.json` gesetzt (`1.0.1` -> `1.0.2`),
+damit Jellyfin das Update als neuer erkennt. Nur wenn du eine **bestimmte** Version
+willst (z. B. `1.1`), nutze den manuellen Lauf oder einen Tag.
+
 Auf GitHub im Browser, ohne Kommandozeile:
 
 1. Repository oeffnen -> Reiter **Actions**.
@@ -92,6 +98,20 @@ Zwei Hinweise: Die `manifest.json` ist vor dem ersten Release-Lauf leer (`versio
 die URL also erst nach Schritt 2 eintragen. Und die Raw-URL funktioniert nur bei einem
 **oeffentlichen** Repository; bei einem privaten Repository ist der ZIP-Weg (3a) der
 richtige.
+
+### 4. Update nach einer Code-Aenderung
+
+Ein Sync auf GitHub laedt **nur den Quellcode** hoch - die DLL entsteht erst im
+Workflow. Also: Sync -> Actions-Lauf abwarten -> neues Release (`v1.0.2`, `v1.0.3`, ...)
+- danach entweder
+
+* **Repository-Weg (3b):** Dashboard -> Plugins -> Katalog -> *SpecialsOrderGuard*
+  aktualisieren -> Jellyfin neu starten,
+* **ZIP-Weg (3a):** ZIP des neuen Releases laden, Inhalt nach
+  `<config>/plugins/SpecialsOrderGuard/` entpacken (ueberschreiben) -> Jellyfin neu
+  starten.
+
+Danach im Browser **Strg+F5**, damit die Konfigurationsseite nicht aus dem Cache kommt.
 
 ---
 

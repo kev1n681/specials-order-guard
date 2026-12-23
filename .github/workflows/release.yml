@@ -6,13 +6,18 @@ name: Release
 # Version automatisch in manifest.json (Jellyfin-Repository) ein.
 #
 # Ausloeser:
+#   * Push auf "main" (z. B. Dyad-Sync) -> Auto-Release, Version = naechste
+#     Patch-Version aus manifest.json (1.0.1 -> 1.0.2)
 #   * Push eines Tags "v*"  -> Version = Tag ohne "v" (v1.0.0 -> 1.0.0)
-#   * manuell: Actions -> "Release" -> "Run workflow"
+#   * manuell: Actions -> "Release" -> "Run workflow" (Version optional;
+#     leer = Auto-Erhoehung wie beim Sync)
 #
 # Wenn sich Jellyfin-Version oder SDK aendern, nur die Werte unter "env" anpassen.
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -32,6 +37,7 @@ permissions:
 env:
   DOTNET_SDK_VERSION: "10.0.x"
   JELLYFIN_VERSION: "12.4.0"
+  # Basisversion, wenn manifest.json noch keinen Eintrag enthaelt
   PLUGIN_VERSION_FALLBACK: "1.0"
   PLUGIN_NAME: "SpecialsOrderGuard"
   PLUGIN_DLL: "Jellyfin.Plugin.SpecialsOrderGuard.dll"
@@ -43,6 +49,9 @@ jobs:
   release:
     name: Build + Release
     runs-on: ubuntu-latest
+    # Der Workflow committet manifest.json zurueck auf main. Dieser Commit darf
+    # keinen neuen Release ausloesen, sonst entsteht eine Endlosschleife.
+    if: github.actor != 'github-actions[bot]'
 
     steps:
       - name: Repository auschecken
@@ -95,7 +104,47 @@ jobs:
             raw="${GITHUB_REF_NAME}"
           fi
           if [ -z "$raw" ]; then
-            raw="${PLUGIN_VERSION_FALLBACK}"
+            # Auto-Release beim Sync: naechste Patch-Version aus manifest.json,
+            # damit Jellyfin das Update ueberhaupt als neuer erkennt.
+            raw="$(python3 - "${PLUGIN_VERSION_FALLBACK}" <<'PY'
+          import json, sys
+
+          def parse(value):
+              parts = []
+              for part in str(value).split("."):
+                  if not part.isdigit():
+                      break
+                  parts.append(int(part))
+              if not parts:
+                  return None
+              while len(parts) < 4:
+                  parts.append(0)
+              return parts[:4]
+
+          base = parse(sys.argv[1]) or [1, 0, 0, 0]
+
+          try:
+              with open("manifest.json", encoding="utf-8") as fh:
+                  data = json.load(fh)
+          except (OSError, ValueError):
+              data = []
+          if isinstance(data, dict):
+              data = [data]
+
+          highest = None
+          for item in data:
+              for entry in item.get("versions", []) or []:
+                  parsed = parse(entry.get("version", ""))
+                  if parsed and (highest is None or parsed > highest):
+                      highest = parsed
+
+          if highest is None:
+              print("%d.%d.%d" % (base[0], base[1], base[2]))
+          else:
+              print("%d.%d.%d" % (highest[0], highest[1], highest[2] + 1))
+          PY
+            )"
+            echo "Keine Version vorgegeben - automatisch ermittelt: ${raw}"
           fi
 
           version="${raw#v}"
