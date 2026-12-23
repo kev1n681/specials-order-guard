@@ -1,0 +1,29 @@
+---
+name: "SpecialsOrderGuard"
+guid: "9f3b1e7a-6c24-4d5b-b0a1-2e8d4c7f5a19"
+version: "1.0.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Specials pruefen und automatisch korrekt einsortieren"
+description: >
+  Analysiert Specials (Season 00 / OVAs / Bonusfolgen) auf Vollstaendigkeit und Integritaet
+  und sortiert sie anschliessend vollautomatisch ueber Jellyfins native
+  AirsBeforeSeason/Episode- und AirsAfterSeason-Positionierung an die richtige Stelle der
+  Wiedergabereihenfolge.
+
+  Der Ablauf ist ein 3-Phasen-Workflow: (1) Daten sammeln aus TVDB API v4, TMDB und lokaler
+  Datei-/NFO-/Untertitelanalyse sowie optional einem OpenAI-kompatiblen KI-Endpoint,
+  (2) Vollstaendigkeits- und Integritaetspruefung (fehlende Specials, Duplikate, Laufzeit-
+  abweichungen, unlesbare Dateien, unklare Zuordnungen), (3) Sortierung schreiben - mit
+  DryRun-Modus, JSON-Snapshots und 1-Klick-Rollback.
+
+  Enthaelt eine eingebettete dunkle Konfigurationsseite mit drei Tabs (Uebersicht &
+  Pruefbericht, Einstellungen, Snapshots & Rollback), REST-Endpunkte und einen
+  Scheduled Task. Es werden niemals Mediendateien verschoben oder geloescht.
+category: "General"
+owner: "specialsorderguard"
+artifacts:
+  - "Jellyfin.Plugin.SpecialsOrderGuard.dll"
+changelog: >
+  v1.0.0 - Erste Veroeffentlichung: 3-Phasen-Workflow, TVDB v4 / TMDB / optionale KI,
+  DryRun, Snapshots mit Rollback, eingebettete Konfigurationsseite, REST-API, xUnit-Tests.

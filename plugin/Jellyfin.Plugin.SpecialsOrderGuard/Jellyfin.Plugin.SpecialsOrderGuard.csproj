@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Jellyfin.Plugin.SpecialsOrderGuard</AssemblyName>
+    <RootNamespace>Jellyfin.Plugin.SpecialsOrderGuard</RootNamespace>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <EnableDefaultEmbeddedResourceItems>true</EnableDefaultEmbeddedResourceItems>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+
+    <!--
+      Jellyfin-Version ist ueberschreibbar, damit dasselbe Projekt gegen andere
+      Server-Versionen gebaut werden kann:
+        dotnet build -p:JellyfinVersion=12.0.0
+    -->
+    <JellyfinVersion Condition="'$(JellyfinVersion)' == ''">12.4.0</JellyfinVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Jellyfin.Controller" Version="$(JellyfinVersion)" />
+    <PackageReference Include="Jellyfin.Model" Version="$(JellyfinVersion)" />
+  </ItemGroup>
+
+  <!-- Wird fuer die REST-Controller (ControllerBase, Authorize, ApiController) benoetigt. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!--
+    Die komplette Konfigurationsseite wird als einzelne EmbeddedResource ausgeliefert.
+    Jellyfin-Dashboardseiten referenzieren Geschwister-Ressourcen ueber einen nicht
+    dokumentierten Routenmechanismus; darum liegen CSS und JS inline in der HTML-Datei.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="Web/configPage.html" />
+  </ItemGroup>
+
+</Project>

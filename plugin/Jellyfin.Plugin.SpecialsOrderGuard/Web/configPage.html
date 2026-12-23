@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <title>SpecialsOrderGuard</title>
+</head>
+<body>
+<div id="SpecialsOrderGuardPage" class="sog-root" data-role="page" data-dom-cache="false">
+    <style>
+        /* -------------------------------------------------------------
+           SpecialsOrderGuard - dunkles, Jellyfin-nahes Admin-Theme.
+           Alle Farben sind zentral als Custom Properties definiert.
+           ------------------------------------------------------------- */
+        .sog-root {
+            --sog-bg: #1b1b22;
+            --sog-surface: #23232c;
+            --sog-surface-2: #2a2a35;
+            --sog-surface-3: #31313e;
+            --sog-border: #3a3a48;
+            --sog-text: #eceaf3;
+            --sog-text-dim: #a9a6b8;
+            --sog-text-mute: #7d7a8c;
+            --sog-accent: #aa5cc3;
+            --sog-accent-soft: rgba(170, 92, 195, 0.16);
+            --sog-cyan: #00a4dc;
+            --sog-cyan-soft: rgba(0, 164, 220, 0.14);
+            --sog-ok: #4caf7d;
+            --sog-warn: #e0a63c;
+            --sog-error: #e2574c;
+            --sog-radius: 12px;
+            --sog-radius-sm: 8px;
+
+            position: relative;
+            min-height: 100%;
+            padding: 18px 20px 60px;
+            box-sizing: border-box;
+            color: var(--sog-text);
+            font-family: "Noto Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-size: 14px;
+            line-height: 1.45;
+            background-color: var(--sog-bg);
+            background-image:
+                radial-gradient(1200px 620px at 8% -12%, rgba(170, 92, 195, 0.20), transparent 62%),
+                radial-gradient(900px 520px at 105% 4%, rgba(0, 164, 220, 0.16), transparent 60%),
+                radial-gradient(900px 700px at 50% 120%, rgba(170, 92, 195, 0.10), transparent 65%);
+            background-attachment: local;
+        }
+
+        .sog-root * { box-sizing: border-box; }
+
+        /* ---------------- Header ---------------- */
+        .sog-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 16px;
+            padding: 16px 18px;
+            margin-bottom: 16px;
+            background: linear-gradient(180deg, var(--sog-surface-2), var(--sog-surface));
+            border: 1px solid var(--sog-border);
+            border-left: 3px solid var(--sog-accent);
+            border-radius: var(--sog-radius);
+        }
+
+        .sog-logo { flex: 0 0 auto; display: block; }
+
+        .sog-header-text { flex: 1 1 260px; min-width: 200px; }
+        .sog-header h1 {
+            margin: 0;
+            font-size: 19px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+        }
+        .sog-header p {
+            margin: 3px 0 0;
+            color: var(--sog-text-dim);
+            font-size: 12.5px;
+        }
+
+        .sog-header-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        /* ---------------- Tabs ---------------- */
+        .sog-tabs {
+            display: flex;
+            gap: 6px;
+            padding: 5px;
+            margin-bottom: 16px;
+            background: var(--sog-surface);
+            border: 1px solid var(--sog-border);
+            border-radius: var(--sog-radius);
+            overflow-x: auto;
+        }
+
+        .sog-tab {
+            flex: 0 0 auto;
+            padding: 9px 16px;
+            border: 1px solid transparent;
+            border-radius: var(--sog-radius-sm);
+            background: transparent;
+            color: var(--sog-text-dim);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+            white-space: nowrap;
+        }
+
+        .sog-tab:hover { color: var(--sog-text); background: var(--sog-surface-2); }
+
+        .sog-tab.is-active {
+            color: #fff;
+            background: var(--sog-accent-soft);
+            border-color: rgba(170, 92, 195, 0.55);
+        }
+
+        .sog-panel { display: none; }
+        .sog-panel.is-active { display: block; animation: sog-fade 180ms ease-out; }
+
+        @keyframes sog-fade {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: none; }
+        }
+
+        /* ---------------- Cards ---------------- */
+        .sog-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .sog-card {
+            padding: 12px 14px;
+            background: var(--sog-surface);
+            border: 1px solid var(--sog-border);
+            border-radius: var(--sog-radius);
+        }
+        .sog-card-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            color: var(--sog-text-mute);
+        }
+        .sog-card-value {
+            margin-top: 6px;
+            font-size: 24px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .sog-dot {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 999px;
+            background: var(--sog-text-mute);
+        }
+        .sog-dot.ok { background: var(--sog-ok); }
+        .sog-dot.info { background: var(--sog-cyan); }
+        .sog-dot.warn { background: var(--sog-warn); }
+        .sog-dot.error { background: var(--sog-error); }
+
+        /* ---------------- Toolbar ---------------- */
+        .sog-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            background: var(--sog-surface);
+            border: 1px solid var(--sog-border);
+            border-radius: var(--sog-radius);
+        }
+
+        .sog-toolbar .sog-grow { flex: 1 1 180px; }
+
+        .sog-input, .sog-select, .sog-textarea {
+            width: 100%;
+            padding: 8px 10px;
+            color: var(--sog-text);
+            background: var(--sog-surface-3);
+            border: 1px solid var(--sog-border);
+            border-radius: var(--sog-radius-sm);
+            font-size: 13px;
+            font-family: inherit;
+        }
+
+        .sog-input:focus, .sog-select:focus, .sog-textarea:focus {
+            outline: none;
+            border-color: var(--sog-accent);
+            box-shadow: 0 0 0 3px var(--sog-accent-soft);
+        }
+
+        .sog-textarea { min-height: 68px; resize: vertical; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+
+        .sog-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 14px;
+            border: 1px solid var(--sog-border);
+            border-radius: var(--sog-radius-sm);
+            background: var(--sog-surface-3);
+            color: var(--sog-text);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
+        }
+        .sog-btn:hover:not(:disabled) { background: #3b3b4a; border-color: #4b4b5c; }
+        .sog-btn:active:not(:disabled) { transform: translateY(1px); }
+        .sog-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .sog-btn-primary {
+            background: var(--sog-accent);
+            border-color: var(--sog-accent);
+            color: #fff;
+        }
+        .sog-btn-primary:hover:not(:disabled) { background: #b96fd0; border-color: #b96fd0; }
+
+        .sog-btn-cyan {
+            background: var(--sog-cyan-soft);
+            border-color: rgba(0, 164, 220, 0.5);
+            color: #9fdcf5;
+        }
+        .sog-btn-cyan:hover:not(:disabled) { background: rgba(0, 164, 220, 0.24); }
+
+        .sog-btn-danger {
+            background: rgba(226, 87, 76, 0.14);
+            border-color: rgba(226, 87, 76, 0.5);
+            color: #f0a29b;
+        }
+        .sog-btn-danger:hover:not(:disabled) { background: rgba(226, 87, 76, 0.24); }
+
+        .sog-btn-ghost { background: transparent; }
+
+        /* ---------------- Badges ---------------- */
+        .sog-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            border: 1px solid var(--sog-border);
+            background: var(--sog-surface-2);
+            color: var(--sog-text-dim);
+            font-size: 11.5px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .sog-badge svg { display: block; }
+
+        .sog-badge.ok { border-color: rgba(76, 175, 125, 0.55); background: rgba(76, 175, 125, 0.14); color: #8fd7b1; }
+        .sog-badge.info { border-color: rgba(0, 164, 220, 0.5); background: var(--sog-cyan-soft); color: #9fdcf5; }
+        .sog-badge.warn { border-color: rgba(224, 166, 60, 0.5); background: rgba(224, 166, 60, 0.14); color: #ecc583; }
+        .sog-badge.error { border-color: rgba(226, 87, 76, 0.5); background: rgba(226, 87, 76, 0.14); color: #f0a29b; }
+        .sog-badge.muted { color: var(--sog-text-mute); }
+        .sog-badge.accent { border-color: rgba(170, 92, 195, 0.55); background: var(--sog-accent-soft); color: #d9a9e8; }
+
+        /* ---------------- Tables ---------------- */
+        .sog-table-wrap {
+            border: 1px solid var(--sog-border);
+            border-radius: var(--sog-radius);
+            background: var(--sog-surface);
+            overflow-x: auto;
+        }
+
+        table.sog-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        table.sog-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            padding: 9px 12px;
+            text-align: left;
+            font-size: 11px;
+            letter-spacing: 0.7px;
+            text-transform: uppercase;
+            color: var(--sog-text-mute);
+            background: var(--sog-surface-2);
+            border-bottom: 1px solid var(--sog-border);
+            white-space: nowrap;
+        }
+
+        table.sog-table tbody td {
+            padding: 9px 12px;
+            border-bottom: 1px solid rgba(58, 58, 72, 0.6);
+            vertical-align: top;
+        }
+
+        table.sog-table tbody tr:hover { background: rgba(170, 92, 195, 0.06); }
+        table.sog-table tbody tr:last-child td { border-bottom: none; }
+
+        table.sog-table td.sog-num {
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .sog-series-row { cursor: pointer; }
+        .sog-series-name { font-weight: 600; }
+        .sog-series-path { color: var(--sog-text-mute); font-size: 11.5px; word-break: break-all; }
+
+        .sog-order {
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+            font-size: 11.5px;
+            color: var(--sog-text-dim);
+            max-width: 420px;
+            word-break: break-word;
+        }
+
+        .sog-detail-row td {
+            background: #1f1f27;
+            padding: 0 !important;
+        }
+
+        .sog-detail-inner { padding: 12px 14px 16px; }
+
+        .sog-detail-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 8px;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            color: var(--sog-text-mute);
+        }
+
+        .sog-issues { margin-top: 14px; }
+        .sog-issue {
+            display: flex;
+            gap: 9px;
+            align-items: flex-start;
+            padding: 8px 10px;
+            margin-bottom: 6px;
+            border: 1px solid var(--sog-border);
+            border-left-width: 3px;
+            border-radius: var(--sog-radius-sm);
+            background: var(--sog-surface-2);
+            font-size: 12.5px;
+        }
+        .sog-issue.info { border-left-color: var(--sog-cyan); }
+        .sog-issue.warn { border-left-color: var(--sog-warn); }
+        .sog-issue.error { border-left-color: var(--sog-error); }
+        .sog-issue-code {
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+            font-size: 11px;
+            color: var(--sog-text-mute);
+            white-space: nowrap;
+        }
+
+        /* ---------------- Settings ---------------- */
+        .sog-section {
+            margin-bottom: 14px;
+            background: var(--sog-surface);
+            border: 1px solid var(--sog-border);
+            border-radius: var(--sog-radius);
+            overflow: hidden;
+        }
+
+        .sog-section-head {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 11px 15px;
+            background: var(--sog-surface-2);
+            border-bottom: 1px solid var(--sog-border);
+            cursor: pointer;
+            user-select: none;
+        }
+        .sog-section-head h2 {
+            flex: 1 1 auto;
+            margin: 0;
+            font-size: 13.5px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+        }
+        .sog-section-head .sog-chevron { transition: transform 160ms ease; color: var(--sog-text-mute); }
+        .sog-section.is-collapsed .sog-chevron { transform: rotate(-90deg); }
+        .sog-section.is-collapsed .sog-section-body { display: none; }
+
+        .sog-section-body {
+            padding: 14px 15px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 14px;
+        }
+
+        .sog-field { display: flex; flex-direction: column; gap: 5px; }
+        .sog-field > label { font-size: 12.5px; font-weight: 600; color: var(--sog-text); }
+        .sog-hint { font-size: 11.5px; color: var(--sog-text-mute); }
+
+        .sog-switch {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 7px 10px;
+            border: 1px solid var(--sog-border);
+            border-radius: var(--sog-radius-sm);
+            background: var(--sog-surface-3);
+            cursor: pointer;
+        }
+        .sog-switch input { accent-color: var(--sog-accent); width: 16px; height: 16px; cursor: pointer; }
+        .sog-switch span { font-size: 12.5px; }
+
+        .sog-full { grid-column: 1 / -1; }
+
+        .sog-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+            background: var(--sog-surface);
+            border: 1px solid var(--sog-border);
+            border-radius: var(--sog-radius);
+            position: sticky;
+            bottom: 0;
+            z-index: 2;
+        }
+
+        /* ---------------- Progress + toast ---------------- */
+        .sog-progress {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 13px;
+            margin-bottom: 12px;
+            background: var(--sog-surface-2);
+            border: 1px solid rgba(170, 92, 195, 0.4);
+            border-radius: var(--sog-radius);
+        }
+        .sog-progress.is-visible { display: flex; }
+        .sog-progress-bar {
+            flex: 1 1 auto;
+            height: 6px;
+            border-radius: 999px;
+            background: var(--sog-surface-3);
+            overflow: hidden;
+        }
+        .sog-progress-bar > i {
+            display: block;
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--sog-accent), var(--sog-cyan));
+            transition: width 200ms ease;
+        }
+        .sog-progress-text { font-size: 12.5px; color: var(--sog-text-dim); min-width: 180px; }
+
+        .sog-toast-host {
+            position: fixed;
+            right: 22px;
+            bottom: 22px;
+            z-index: 9000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-width: 420px;
+        }
+        .sog-toast {
+            padding: 11px 14px;
+            border: 1px solid var(--sog-border);
+            border-left: 3px solid var(--sog-accent);
+            border-radius: var(--sog-radius-sm);
+            background: #26262f;
+            color: var(--sog-text);
+            font-size: 13px;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+            animation: sog-fade 160ms ease-out;
+        }
+        .sog-toast.ok { border-left-color: var(--sog-ok); }
+        .sog-toast.warn { border-left-color: var(--sog-warn); }
+        .sog-toast.error { border-left-color: var(--sog-error); }
+
+        .sog-empty {
+            padding: 26px 18px;
+            text-align: center;
+            color: var(--sog-text-mute);
+            font-size: 13px;
+        }
+
+        .sog-diff {
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+            font-size: 11.5px;
+            color: var(--sog-text-dim);
+        }
+        .sog-diff b { color: #9fdcf5; font-weight: 600; }
+
+        @media (max-width: 720px) {
+            .sog-root { padding: 12px 12px 70px; }
+            .sog-card-value { font-size: 20px; }
+            .sog-progress-text { min-width: 0; }
+        }
+    </style>
+
+    <div class="sog-header">
+        <svg class="sog-logo" width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+            <path d="M24 3.5 41 9.5v13.2c0 10.4-6.9 19.6-17 22.8-10.1-3.2-17-12.4-17-22.8V9.5L24 3.5Z"
+                  stroke="#AA5CC3" stroke-width="2" stroke-linejoin="round" />
+            <rect x="18" y="14" width="12" height="3.6" rx="1.4" fill="#5b5b6e" />
+            <rect x="18" y="21.2" width="12" height="3.6" rx="1.4" fill="#AA5CC3" />
+            <rect x="18" y="28.4" width="12" height="3.6" rx="1.4" fill="#5b5b6e" />
+            <path d="M12 38h24" stroke="#00A4DC" stroke-width="2" stroke-linecap="round" />
+        </svg>
+
+        <div class="sog-header-text">
+            <h1>SpecialsOrderGuard</h1>
+            <p>Specials pruefen, auf Vollstaendigkeit kontrollieren und automatisch an die richtige Stelle der Wiedergabereihenfolge einsortieren.</p>
+        </div>
+
+        <div class="sog-header-meta">
+            <span id="sogDryRunBadge" class="sog-badge warn">DryRun aktiv</span>
+            <span id="sogVersionBadge" class="sog-badge">v1.0.0</span>
+        </div>
+    </div>
+
+    <div class="sog-tabs" role="tablist">
+        <button type="button" class="sog-tab is-active" data-sog-tab="overview" role="tab">Uebersicht &amp; Pruefbericht</button>
+        <button type="button" class="sog-tab" data-sog-tab="settings" role="tab">Einstellungen</button>
+        <button type="button" class="sog-tab" data-sog-tab="snapshots" role="tab">Snapshots &amp; Rollback</button>
+    </div>
+
+    <!-- =================== TAB 1: Uebersicht =================== -->
+    <div class="sog-panel is-active" data-sog-panel="overview">
+        <div class="sog-cards">
+            <div class="sog-card">
+                <div class="sog-card-label"><span class="sog-dot ok"></span>Vollstaendig &amp; sortiert</div>
+                <div class="sog-card-value" id="sogCountSorted">0</div>
+            </div>
+            <div class="sog-card">
+                <div class="sog-card-label"><span class="sog-dot info"></span>Dry-Run bereit</div>
+                <div class="sog-card-value" id="sogCountDryRun">0</div>
+            </div>
+            <div class="sog-card">
+                <div class="sog-card-label"><span class="sog-dot warn"></span>Zurueckgehalten</div>
+                <div class="sog-card-value" id="sogCountHold">0</div>
+            </div>
+            <div class="sog-card">
+                <div class="sog-card-label"><span class="sog-dot warn"></span>Laufzeitwarnung</div>
+                <div class="sog-card-value" id="sogCountWarn">0</div>
+            </div>
+            <div class="sog-card">
+                <div class="sog-card-label"><span class="sog-dot error"></span>Konflikt / KI</div>
+                <div class="sog-card-value" id="sogCountConflict">0</div>
+            </div>
+            <div class="sog-card">
+                <div class="sog-card-label">Befunde gesamt</div>
+                <div class="sog-card-value" id="sogCountIssues">0</div>
+            </div>
+        </div>
+
+        <div class="sog-progress" id="sogProgress">
+            <span class="sog-progress-text" id="sogProgressText">Bereit.</span>
+            <span class="sog-progress-bar"><i id="sogProgressBar"></i></span>
+            <button type="button" class="sog-btn sog-btn-ghost" id="sogCancelScan">Abbrechen</button>
+        </div>
+
+        <div class="sog-toolbar">
+            <button type="button" class="sog-btn sog-btn-primary" id="sogScanBtn">Jetzt pruefen (Dry-Run)</button>
+            <button type="button" class="sog-btn sog-btn-cyan" id="sogApplyBtn">Sortierung anwenden</button>
+            <span class="sog-grow"></span>
+            <input type="search" class="sog-input" id="sogSearch" placeholder="Serie suchen \u2026" style="max-width:220px" />
+            <select class="sog-select" id="sogStatusFilter" style="max-width:230px">
+                <option value="">Alle Status</option>
+                <option value="CompleteSorted">Vollstaendig &amp; sortiert</option>
+                <option value="CompleteDryRunReady">Dry-Run bereit</option>
+                <option value="HoldIncomplete">Zurueckgehalten</option>
+                <option value="WarningRuntimeMismatch">Laufzeitwarnung</option>
+                <option value="ConflictAiUncertain">Konflikt / KI unsicher</option>
+                <option value="NoSpecials">Keine Specials</option>
+                <option value="Error">Fehler</option>
+            </select>
+            <button type="button" class="sog-btn" id="sogExportJson">JSON</button>
+            <button type="button" class="sog-btn" id="sogExportCsv">CSV</button>
+        </div>
+
+        <div class="sog-table-wrap">
+            <table class="sog-table">
+                <thead>
+                <tr>
+                    <th style="width:210px">Status</th>
+                    <th>Serie</th>
+                    <th style="width:110px" class="sog-num">Episoden</th>
+                    <th style="width:110px" class="sog-num">Specials</th>
+                    <th style="width:110px" class="sog-num">Aenderungen</th>
+                    <th style="width:90px">Aktionen</th>
+                </tr>
+                </thead>
+                <tbody id="sogSeriesBody">
+                <tr><td colspan="6" class="sog-empty">Noch kein Bericht vorhanden. Starte eine Pruefung.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="sog-hint" id="sogReportMeta" style="margin-top:10px"></div>
+    </div>
+
+    <!-- =================== TAB 2: Einstellungen =================== -->
+    <div class="sog-panel" data-sog-panel="settings">
+        <div class="sog-actions">
+            <button type="button" class="sog-btn sog-btn-primary" id="sogSaveConfig">Einstellungen speichern</button>
+            <button type="button" class="sog-btn" id="sogReloadConfig">Zuruecksetzen</button>
+            <span class="sog-grow"></span>
+            <span class="sog-hint" id="sogSaveHint"></span>
+        </div>
+
+        <div class="sog-section" data-sog-section>
+            <div class="sog-section-head">
+                <h2>Steuerung &amp; Sicherheit</h2>
+                <span class="sog-chevron">&#9662;</span>
+            </div>
+            <div class="sog-section-body">
+                <label class="sog-switch sog-full">
+                    <input type="checkbox" id="cfgDryRun" />
+                    <span><b>DryRun</b> - nur analysieren und planen, nichts schreiben (empfohlen fuer den Start)</span>
+                </label>
+                <div class="sog-field">
+                    <label for="cfgPolicy">Policy</label>
+                    <select class="sog-select" id="cfgPolicy">
+                        <option value="StrictAllComplete">StrictAllComplete - erst wenn alles vollstaendig ist</option>
+                        <option value="VerifiedOnly">VerifiedOnly - nur verifizierte Specials einsortieren</option>
+                    </select>
+                    <span class="sog-hint">StrictAllComplete haelt eine Serie komplett zurueck, sobald etwas fehlt oder abweicht.</span>
+                </div>
+                <label class="sog-switch">
+                    <input type="checkbox" id="cfgAutoScan" />
+                    <span>Nach Library-Aenderungen automatisch pruefen</span>
+                </label>
+                <label class="sog-switch">
+                    <input type="checkbox" id="cfgAutoApply" />
+                    <span>Automatische Pruefung darf auch schreiben (nur ohne DryRun)</span>
+                </label>
+                <div class="sog-field">
+                    <label for="cfgDebounce">Entprellzeit nach Library-Aenderung (Minuten)</label>
+                    <input type="number" min="1" max="240" class="sog-input" id="cfgDebounce" />
+                </div>
+            </div>
+        </div>
+
+        <div class="sog-section" data-sog-section>
+            <div class="sog-section-head">
+                <h2>Schreibverhalten</h2>
+                <span class="sog-chevron">&#9662;</span>
+            </div>
+            <div class="sog-section-body">
+                <label class="sog-switch">
+                    <input type="checkbox" id="cfgOverwrite" />
+                    <span>Bereits gesetzte Airs-Werte ueberschreiben</span>
+                </label>
+                <label class="sog-switch">
+                    <input type="checkbox" id="cfgLockFields" />
+                    <span>Geschriebene Felder gegen Metadaten-Refresh sperren</span>
+                </label>
+                <label class="sog-switch">
+                    <input type="checkbox" id="cfgNormalizeSort" />
+                    <span>SortName der Specials normalisieren</span>
+                </label>
+                <label class="sog-switch">
+                    <input type="checkbox" id="cfgWriteNfo" />
+                    <span>Airs-Werte zusaetzlich in die .nfo schreiben</span>
+                </label>
+                <label class="sog-switch sog-full">
+                    <input type="checkbox" id="cfgDisplaySpecials" />
+                    <span><b>DisplaySpecialsWithinSeasons</b> serverseitig erzwingen, damit Specials in der Staffelansicht auftauchen</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="sog-section" data-sog-section>
+            <div class="sog-section-head">
+                <h2>Bibliotheken &amp; Serien</h2>
+                <span class="sog-chevron">&#9662;</span>
+            </div>
+            <div class="sog-section-body">
+                <div class="sog-field sog-full">
+                    <label>Bibliotheken (leer = alle Serien-Bibliotheken)</label>
+                    <div id="sogLibraryList" class="sog-hint">Wird geladen \u2026</div>
+                </div>
+                <div class="sog-field sog-full">
+                    <label for="cfgExcludedSeries">Ausgeschlossene Serien (eine Serien-ID pro Zeile)</label>
+                    <textarea class="sog-textarea" id="cfgExcludedSeries"></textarea>
+                    <span class="sog-hint">Serien-IDs findest du im Tab Uebersicht in der Detailansicht.</span>
+                </div>
+                <div class="sog-field sog-full">
+                    <label for="cfgAllowedSeries">Allowlist (eine Serien-ID pro Zeile - gefuellt = nur diese Serien)</label>
+                    <textarea class="sog-textarea" id="cfgAllowedSeries"></textarea>
+                </div>
+                <div class="sog-field sog-full">
+                    <label for="cfgExcludedNames">Ausgeschlossene Namensbestandteile (eine Zeile pro Begriff)</label>
+                    <textarea class="sog-textarea" id="cfgExcludedNames"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="sog-section" data-sog-section>
+            <div class="sog-section-head">
+                <h2>Datenquellen (TVDB / TMDB)</h2>
+                <span class="sog-chevron">&#9662;</span>
+            </div>
+            <div class="sog-section-body">
+                <label class="sog-switch">
+                    <input type="checkbox" id="cfgUseTvdb" />
+                    <span>TVDB API v4 nutzen (beste Quelle fuer AirsBefore/AirsAfter)</span>
+                </label>
+                <div class="sog-field">
+                    <label for="cfgTvdbKey">TVDB API-Key</label>
+                    <input type="password" class="sog-input" id="cfgTvdbKey" autocomplete="off" />
+                </div>
+                <div class="sog-field">
+                    <label>&nbsp;</label>
+                    <button type="button" class="sog-btn" id="sogTestTvdb">TVDB testen</button>
+                </div>
+                <label class="sog-switch">
+                    <input type="checkbox" id="cfgUseTmdb" />
+                    <span>TMDB nutzen (Fallback mit Release-Dates und Episodengruppen)</span>
+                </label>
+                <div class="sog-field">
+                    <label for="cfgTmdbKey">TMDB API-Key oder Read-Access-Token</label>
+                    <input type="password" class="sog-input" id="cfgTmdbKey" autocomplete="off" />
+                </div>
+                <label class="sog-switch">
+                    <input type="checkbox" id="cfgTmdbBearer" />
+                    <span>TMDB-Wert als Bearer-Token senden</span>
+                </label>
+                <div class="sog-field">
+                    <label>&nbsp;</label>
+                    <button type="button" class="sog-btn" id="sogTestTmdb">TMDB testen</button>
+                </div>
+                <div class="sog-field">
+                    <label for="cfgLanguage">Metadaten-Sprache</label>
+                    <input type="text" class="sog-input" id="cfgLanguage" placeholder="de-DE" />
+                </div>
+                <div class="sog-field">
+                    <label for="cfgCacheTtl">Cache-Gueltigkeit (Stunden)</label>
+                    <input type="number" min="1" max="720" class="sog-input" id="cfgCacheTtl" />
+                </div>
+                <div class="sog-field">
+                    <label for="cfgRateLimit">Mindestabstand zwischen API-Aufrufen (ms)</label>
+                    <input type="number" min="0" max="5000" class="sog-input" id="cfgRateLimit" />
+                </div>
+                <div class="sog-field">
+                    <label>&nbsp;</label>
+                    <button type="button" class="sog-btn sog-btn-danger" id="sogClearCache">Provider-Cache leeren</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="sog-section" data-sog-section>
+            <div class="sog-section-head">
+                <h2>KI-Inhaltsabgleich (optional)</h2>
+                <span class="sog-chevron">&#9662;</span>
+            </div>
+            <div class="sog-section-body">
+                <label class="sog-switch sog-full">
+                    <input type="checkbox" id="cfgUseAi" />
+                    <span>KI nur befragen, wenn TVDB und TMDB keine eindeutige Position liefern</span>
+                </label>
+                <div class="sog-field">
+                    <label for="cfgAiBaseUrl">Basis-URL (OpenAI-kompatibel)</label>
+                    <input type="text" class="sog-input" id="cfgAiBaseUrl" placeholder="http://host.docker.internal:11434/v1" />
+                </div>
+                <div class="sog-field">
+                    <label for="cfgAiModel">Modell</label>
+                    <input type="text" class="sog-input" id="cfgAiModel" placeholder="llama3.1" />
+                </div>
+                <div class="sog-field">
+                    <label for="cfgAiKey">API-Key (leer bei lokalen Endpoints)</label>
+                    <input type="password" class="sog-input" id="cfgAiKey" autocomplete="off" />
+                </div>
+                <div class="sog-field">
+                    <label for="cfgAiThreshold">Confidence-Schwellenwert</label>
+                    <input type="number" min="0" max="1" step="0.05" class="sog-input" id="cfgAiThreshold" />
+                </div>
+                <div class="sog-field">
+                    <label for="cfgAiTimeout">Timeout (Sekunden)</label>
+                    <input type="number" min="10" max="900" class="sog-input" id="cfgAiTimeout" />
+                </div>
+                <div class="sog-field">
+                    <label>&nbsp;</label>
+                    <button type="button" class="sog-btn" id="sogTestAi">KI-Endpoint testen</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="sog-section" data-sog-section>
+            <div class="sog-section-head">
+                <h2>Toleranzen &amp; Filter</h2>
+                <span class="sog-chevron">&#9662;</span>
+            </div>
+            <div class="sog-section-body">
+                <div class="sog-field">
+                    <label for="cfgMinSize">Mindestdateigroesse (MB)</label>
+                    <input type="number" min="0" step="1" class="sog-input" id="cfgMinSize" />
+                </div>
+                <div class="sog-field">
+                    <label for="cfgRuntimeTolerance">Erlaubte Laufzeitabweichung (%)</label>
+                    <input type="number" min="0" max="100" step="1" class="sog-input" id="cfgRuntimeTolerance" />
+                </div>
+                <label class="sog-switch">
+                    <input type="checkbox" id="cfgRequireOverview" />
+                    <span>Overview ist Pflicht</span>
+                </label>
+                <label class="sog-switch">
+                    <input type="checkbox" id="cfgRequirePremiere" />
+                    <span>PremiereDate ist Pflicht</span>
+                </label>
+                <label class="sog-switch">
+                    <input type="checkbox" id="cfgIgnoreExtras" />
+                    <span>Trailer/Teaser/Recap bei der Vollstaendigkeit ignorieren</span>
+                </label>
+                <div class="sog-field sog-full">
+                    <label for="cfgExtrasRegex">Extras-Regex</label>
+                    <textarea class="sog-textarea" id="cfgExtrasRegex"></textarea>
+                </div>
+                <div class="sog-field">
+                    <label for="cfgMaxSnapshots">Maximale Anzahl Snapshots</label>
+                    <input type="number" min="1" max="200" class="sog-input" id="cfgMaxSnapshots" />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================== TAB 3: Snapshots =================== -->
+    <div class="sog-panel" data-sog-panel="snapshots">
+        <div class="sog-toolbar">
+            <button type="button" class="sog-btn" id="sogRefreshSnapshots">Neu laden</button>
+            <span class="sog-grow"></span>
+            <span class="sog-hint">Jeder Schreibvorgang legt vorher einen Snapshot an. Ein Rollback erzeugt wiederum einen Undo-Snapshot.</span>
+        </div>
+
+        <div class="sog-table-wrap">
+            <table class="sog-table">
+                <thead>
+                <tr>
+                    <th style="width:200px">Zeitpunkt</th>
+                    <th style="width:110px">Art</th>
+                    <th style="width:110px" class="sog-num">Eintraege</th>
+                    <th>Serien</th>
+                    <th style="width:230px">Aktionen</th>
+                </tr>
+                </thead>
+                <tbody id="sogSnapshotBody">
+                <tr><td colspan="5" class="sog-empty">Keine Snapshots vorhanden.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="sogSnapshotDetail" style="margin-top:14px"></div>
+    </div>
+
+    <div class="sog-toast-host" id="sogToastHost"></div>
+
+    <script type="text/javascript">
+        (function () {
+            'use strict';
+
+            var PLUGIN_ID = '9f3b1e7a-6c24-4d5b-b0a1-2e8d4c7f5a19';
+            var BASE = 'SpecialsOrderGuard';
+            var POLL_MS = 1200;
+
+            var state = {
+                config: null,
+                report: null,
+                libraries: [],
+                snapshots: [],
+                pollTimer: null,
+                initialized: false
+            };
+
+            /* ---------------- Helpers ---------------- */
+
+            function el(id) { return document.getElementById(id); }
+
+            function esc(value) {
+                if (value === null || value === undefined) { return ''; }
+                return String(value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function toast(message, tone) {
+                var host = el('sogToastHost');
+                if (!host) { return; }
+                var node = document.createElement('div');
+                node.className = 'sog-toast ' + (tone || 'info');
+                node.textContent = message;
+                host.appendChild(node);
+                window.setTimeout(function () {
+                    if (node.parentNode) { node.parentNode.removeChild(node); }
+                }, 7000);
+            }
+
+            function api(path, params) {
+                return ApiClient.getUrl(BASE + '/' + path, params);
+            }
+
+            function post(path, body, params) {
+                return ApiClient.ajax({
+                    type: 'POST',
+                    url: api(path, params),
+                    data: body ? JSON.stringify(body) : undefined,
+                    contentType: body ? 'application/json' : undefined,
+                    dataType: 'json'
+                });
+            }
+
+            function statusIcon(tone) {
+                var size = 14;
+                if (tone === 'ok') {
+                    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16" fill="none">' +
+                        '<circle cx="8" cy="8" r="7" fill="#4caf7d"/>' +
+                        '<path d="M4.6 8.3 7 10.6l4.3-5" stroke="#12211a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+                }
+                if (tone === 'warn') {
+                    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16" fill="none">' +
+                        '<path d="M8 1.6 15 14.2H1L8 1.6Z" stroke="#e0a63c" stroke-width="1.6" stroke-linejoin="round"/>' +
+                        '<path d="M8 6v4" stroke="#e0a63c" stroke-width="1.6" stroke-linecap="round"/>' +
+                        '<circle cx="8" cy="12" r="0.9" fill="#e0a63c"/></svg>';
+                }
+                if (tone === 'error') {
+                    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16" fill="none">' +
+                        '<circle cx="8" cy="8" r="7" stroke="#e2574c" stroke-width="1.6"/>' +
+                        '<path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke="#e2574c" stroke-width="1.6" stroke-linecap="round"/></svg>';
+                }
+                if (tone === 'info') {
+                    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16" fill="none">' +
+                        '<circle cx="8" cy="8" r="7" stroke="#00a4dc" stroke-width="1.6"/>' +
+                        '<circle cx="8" cy="8" r="2.2" fill="#00a4dc"/></svg>';
+                }
+                return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16" fill="none">' +
+                    '<circle cx="8" cy="8" r="6.5" stroke="#7d7a8c" stroke-width="1.6"/></svg>';
+            }
+
+            function badge(label, tone) {
+                return '<span class="sog-badge ' + esc(tone) + '">' + statusIcon(tone) + esc(label) + '</span>';
+            }
+
+            function num(value, digits) {
+                if (value === null || value === undefined) { return '\u2013'; }
+                return Number(value).toFixed(digits === undefined ? 1 : digits);
+            }
+
+            /* ---------------- Tabs ---------------- */
+
+            function activateTab(name) {
+                var tabs = document.querySelectorAll('.sog-tab');
+                var panels = document.querySelectorAll('.sog-panel');
+                var i;
+                for (i = 0; i < tabs.length; i++) {
+                    tabs[i].classList.toggle('is-active', tabs[i].getAttribute('data-sog-tab') === name);
+                }
+                for (i = 0; i < panels.length; i++) {
+                    panels[i].classList.toggle('is-active', panels[i].getAttribute('data-sog-panel') === name);
+                }
+                if (name === 'snapshots') { loadSnapshots(); }
+                if (name === 'overview') { renderOverview(); }
+            }
+
+            /* ---------------- Config ---------------- */
+
+            function loadConfig() {
+                return ApiClient.getPluginConfiguration(PLUGIN_ID).then(function (config) {
+                    state.config = config || {};
+                    applyConfigToForm();
+                    updateDryRunBadge();
+                    return config;
+                });
+            }
+
+            function updateDryRunBadge() {
+                var badgeEl = el('sogDryRunBadge');
+                if (!badgeEl) { return; }
+                var dry = !state.config || state.config.DryRun !== false;
+                badgeEl.className = 'sog-badge ' + (dry ? 'warn' : 'ok');
+                badgeEl.innerHTML = statusIcon(dry ? 'warn' : 'ok') + (dry ? 'DryRun aktiv' : 'Schreiben aktiv');
+            }
+
+            function setChecked(id, value) {
+                var node = el(id);
+                if (node) { node.checked = value === true; }
+            }
+
+            function setValue(id, value) {
+                var node = el(id);
+                if (node) { node.value = value === null || value === undefined ? '' : value; }
+            }
+
+            function linesToArray(text) {
+                if (!text) { return []; }
+                return text.split('\n')
+                    .map(function (line) { return line.trim(); })
+                    .filter(function (line) { return line.length > 0; });
+            }
+
+            function arrayToLines(array) {
+                return (array || []).join('\n');
+            }
+
+            function applyConfigToForm() {
+                var c = state.config || {};
+
+                setChecked('cfgDryRun', c.DryRun !== false);
+                setValue('cfgPolicy', c.Policy || 'StrictAllComplete');
+                setChecked('cfgAutoScan', c.AutoScanAfterLibraryUpdate === true);
+                setChecked('cfgAutoApply', c.AutoApply === true);
+                setValue('cfgDebounce', c.AutoScanDebounceMinutes === undefined ? 10 : c.AutoScanDebounceMinutes);
+
+                setChecked('cfgOverwrite', c.OverwriteExistingPlacements === true);
+                setChecked('cfgLockFields', c.LockPlacedFields !== false);
+                setChecked('cfgNormalizeSort', c.NormalizeSpecialSortNames === true);
+                setChecked('cfgWriteNfo', c.WriteNfoFiles === true);
+                setChecked('cfgDisplaySpecials', c.EnsureDisplaySpecialsWithinSeasons !== false);
+
+                setValue('cfgExcludedSeries', arrayToLines(c.ExcludedSeriesIds));
+                setValue('cfgAllowedSeries', arrayToLines(c.AllowedSeriesIds));
+                setValue('cfgExcludedNames', arrayToLines(c.ExcludedSeriesNames));
+
+                setChecked('cfgUseTvdb', c.UseTvdb !== false);
+                setValue('cfgTvdbKey', c.TvdbApiKey || '');
+                setChecked('cfgUseTmdb', c.UseTmdb !== false);
+                setValue('cfgTmdbKey', c.TmdbApiKey || '');
+                setChecked('cfgTmdbBearer', c.TmdbUseBearerToken === true);
+                setValue('cfgLanguage', c.MetadataLanguage || 'de-DE');
+                setValue('cfgCacheTtl', c.CacheTtlHours === undefined ? 72 : c.CacheTtlHours);
+                setValue('cfgRateLimit', c.ApiMinRequestIntervalMs === undefined ? 350 : c.ApiMinRequestIntervalMs);
+
+                setChecked('cfgUseAi', c.UseAiPlacement === true);
+                setValue('cfgAiBaseUrl', c.AiBaseUrl || '');
+                setValue('cfgAiModel', c.AiModel || '');
+                setValue('cfgAiKey', c.AiApiKey || '');
+                setValue('cfgAiThreshold', c.AiConfidenceThreshold === undefined ? 0.8 : c.AiConfidenceThreshold);
+                setValue('cfgAiTimeout', c.AiTimeoutSeconds === undefined ? 120 : c.AiTimeoutSeconds);
+
+                setValue('cfgMinSize', Math.round((c.MinimumFileSizeBytes === undefined ? 10485760 : c.MinimumFileSizeBytes) / 1048576));
+                setValue('cfgRuntimeTolerance', c.RuntimeTolerancePercent === undefined ? 25 : c.RuntimeTolerancePercent);
+                setChecked('cfgRequireOverview', c.RequireOverview === true);
+                setChecked('cfgRequirePremiere', c.RequirePremiereDate === true);
+                setChecked('cfgIgnoreExtras', c.IgnoreExtras !== false);
+                setValue('cfgExtrasRegex', c.ExtrasIgnoreRegex || '');
+                setValue('cfgMaxSnapshots', c.MaxSnapshotCount === undefined ? 20 : c.MaxSnapshotCount);
+
+                renderLibrarySelection();
+            }
+
+            function renderLibrarySelection() {
+                var host = el('sogLibraryList');
+                if (!host) { return; }
+
+                if (!state.libraries.length) {
+                    host.innerHTML = 'Keine Serien-Bibliothek gefunden.';
+                    return;
+                }
+
+                var selected = (state.config && state.config.SelectedLibraryIds) || [];
+                var html = '';
+                for (var i = 0; i < state.libraries.length; i++) {
+                    var lib = state.libraries[i];
+                    var checked = selected.length === 0 || selected.indexOf(lib.Id) >= 0;
+                    html += '<label class="sog-switch" style="margin:4px 0"><input type="checkbox" class="sog-lib-toggle" value="'
+                        + esc(lib.Id) + '"' + (checked ? ' checked' : '') + ' /><span>' + esc(lib.Name)
+                        + ' <span class="sog-hint">(' + esc((lib.Locations || []).join(', ')) + ')</span></span></label>';
+                }
+
+                host.innerHTML = html;
+            }
+
+            function collectConfig() {
+                var c = state.config || {};
+
+                c.DryRun = el('cfgDryRun').checked;
+                c.Policy = el('cfgPolicy').value;
+                c.AutoScanAfterLibraryUpdate = el('cfgAutoScan').checked;
+                c.AutoApply = el('cfgAutoApply').checked;
+                c.AutoScanDebounceMinutes = parseInt(el('cfgDebounce').value, 10) || 10;
+
+                c.OverwriteExistingPlacements = el('cfgOverwrite').checked;
+                c.LockPlacedFields = el('cfgLockFields').checked;
+                c.NormalizeSpecialSortNames = el('cfgNormalizeSort').checked;
+                c.WriteNfoFiles = el('cfgWriteNfo').checked;
+                c.EnsureDisplaySpecialsWithinSeasons = el('cfgDisplaySpecials').checked;
+
+                var toggles = document.querySelectorAll('.sog-lib-toggle');
+                var selectedLibraries = [];
+                var totalChecked = 0;
+                for (var i = 0; i < toggles.length; i++) {
+                    if (toggles[i].checked) { selectedLibraries.push(toggles[i].value); totalChecked++; }
+                }
+                c.SelectedLibraryIds = (toggles.length > 0 && totalChecked === toggles.length) ? [] : selectedLibraries;
+
+                c.ExcludedSeriesIds = linesToArray(el('cfgExcludedSeries').value);
+                c.AllowedSeriesIds = linesToArray(el('cfgAllowedSeries').value);
+                c.ExcludedSeriesNames = linesToArray(el('cfgExcludedNames').value);
+
+                c.UseTvdb = el('cfgUseTvdb').checked;
+                c.TvdbApiKey = el('cfgTvdbKey').value.trim();
+                c.UseTmdb = el('cfgUseTmdb').checked;
+                c.TmdbApiKey = el('cfgTmdbKey').value.trim();
+                c.TmdbUseBearerToken = el('cfgTmdbBearer').checked;
+                c.MetadataLanguage = el('cfgLanguage').value.trim() || 'de-DE';
+                c.CacheTtlHours = parseInt(el('cfgCacheTtl').value, 10) || 72;
+                c.ApiMinRequestIntervalMs = parseInt(el('cfgRateLimit').value, 10) || 0;
+
+                c.UseAiPlacement = el('cfgUseAi').checked;
+                c.AiBaseUrl = el('cfgAiBaseUrl').value.trim();
+                c.AiModel = el('cfgAiModel').value.trim();
+                c.AiApiKey = el('cfgAiKey').value.trim();
+                c.AiConfidenceThreshold = parseFloat(el('cfgAiThreshold').value) || 0.8;
+                c.AiTimeoutSeconds = parseInt(el('cfgAiTimeout').value, 10) || 120;
+
+                c.MinimumFileSizeBytes = Math.round((parseFloat(el('cfgMinSize').value) || 0) * 1048576);
+                c.RuntimeTolerancePercent = parseFloat(el('cfgRuntimeTolerance').value) || 0;
+                c.RequireOverview = el('cfgRequireOverview').checked;
+                c.RequirePremiereDate = el('cfgRequirePremiere').checked;
+                c.IgnoreExtras = el('cfgIgnoreExtras').checked;
+                c.ExtrasIgnoreRegex = el('cfgExtrasRegex').value.trim();
+                c.MaxSnapshotCount = parseInt(el('cfgMaxSnapshots').value, 10) || 20;
+
+                if (!c.SeriesOverrides) { c.SeriesOverrides = []; }
+
+                return c;
+            }
+
+            function saveConfig() {
+                var config = collectConfig();
+                el('sogSaveHint').textContent = 'Speichere \u2026';
+
+                return ApiClient.updatePluginConfiguration(PLUGIN_ID, config).then(function (saved) {
+                    state.config = saved || config;
+                    applyConfigToForm();
+                    updateDryRunBadge();
+                    el('sogSaveHint').textContent = 'Gespeichert: ' + new Date().toLocaleTimeString();
+                    toast('Einstellungen gespeichert.', 'ok');
+                }).catch(function () {
+                    el('sogSaveHint').textContent = '';
+                    toast('Einstellungen konnten nicht gespeichert werden.', 'error');
+                });
+            }
+
+            /* ---------------- Overview ---------------- */
+
+            function loadReport() {
+                return ApiClient.getJSON(api('Report')).then(function (report) {
+                    state.report = report || null;
+                    renderOverview();
+                    return report;
+                }).catch(function () {
+                    state.report = null;
+                    renderOverview();
+                });
+            }
+
+            function filteredSeries() {
+                var report = state.report;
+                if (!report || !report.series) { return []; }
+
+                var term = (el('sogSearch').value || '').toLowerCase();
+                var status = el('sogStatusFilter').value;
+
+                return report.series.filter(function (series) {
+                    if (status && series.status !== status) { return false; }
+                    if (!term) { return true; }
+                    return (series.seriesName || '').toLowerCase().indexOf(term) >= 0
+                        || (series.libraryName || '').toLowerCase().indexOf(term) >= 0;
+                });
+            }
+
+            function renderOverview() {
+                var report = state.report;
+                var summary = report && report.summary ? report.summary : {};
+
+                el('sogCountSorted').textContent = summary.seriesSorted || 0;
+                el('sogCountDryRun').textContent = summary.seriesDryRunReady || 0;
+                el('sogCountHold').textContent = summary.seriesHold || 0;
+                el('sogCountWarn').textContent = summary.seriesWarning || 0;
+                el('sogCountConflict').textContent = summary.seriesConflict || 0;
+                el('sogCountIssues').textContent = summary.issueCount || 0;
+
+                var body = el('sogSeriesBody');
+                var rows = filteredSeries();
+
+                if (!rows.length) {
+                    body.innerHTML = '<tr><td colspan="6" class="sog-empty">'
+                        + (report ? 'Keine Serie entspricht dem Filter.' : 'Noch kein Bericht vorhanden. Starte eine Pruefung.')
+                        + '</td></tr>';
+                } else {
+                    var html = '';
+                    for (var i = 0; i < rows.length; i++) {
+                        html += renderSeriesRow(rows[i], i);
+                    }
+                    body.innerHTML = html;
+                }
+
+                if (report) {
+                    el('sogReportMeta').textContent = 'Bericht vom '
+                        + new Date(report.generatedAt).toLocaleString()
+                        + ' \u00b7 ' + (report.dryRun ? 'DryRun' : 'Schreibmodus')
+                        + ' \u00b7 ' + num(report.durationSeconds, 1) + ' s'
+                        + ' \u00b7 ' + (report.summary.specialsPlanned || 0) + ' Specials geplant';
+                } else {
+                    el('sogReportMeta').textContent = '';
+                }
+
+                wireRows();
+            }
+
+            function renderSeriesRow(series, index) {
+                var tone = series.statusTone || 'muted';
+                var html = '<tr class="sog-series-row" data-sog-index="' + index + '">';
+                html += '<td>' + badge(series.statusLabel, tone) + '</td>';
+                html += '<td><div class="sog-series-name">' + esc(series.seriesName) + '</div>';
+                html += '<div class="sog-series-path">' + esc(series.libraryName || '') + '</div></td>';
+                html += '<td class="sog-num">' + (series.regularEpisodeCount || 0) + '</td>';
+                html += '<td class="sog-num">' + (series.localSpecialCount || 0)
+                    + ' <span class="sog-hint">/ ' + (series.expectedSpecialCount || 0) + '</span></td>';
+                html += '<td class="sog-num">' + (series.plannedChangeCount || 0) + '</td>';
+                html += '<td><button type="button" class="sog-btn sog-btn-ghost sog-row-scan" data-series="'
+                    + esc(series.seriesId) + '">Pruefen</button></td>';
+                html += '</tr>';
+                html += '<tr class="sog-detail-row" data-sog-detail="' + index + '" style="display:none"><td colspan="6">'
+                    + renderSeriesDetail(series) + '</td></tr>';
+                return html;
+            }
+
+            function renderSeriesDetail(series) {
+                var html = '<div class="sog-detail-inner">';
+
+                html += '<div class="sog-detail-title">Wiedergabereihenfolge</div>';
+                html += '<div class="sog-order">' + (series.playbackOrder ? esc(series.playbackOrder) : 'keine Reihenfolge berechenbar') + '</div>';
+
+                html += '<div class="sog-detail-title" style="margin-top:14px">Specials</div>';
+                if (series.specials && series.specials.length) {
+                    html += '<div class="sog-table-wrap"><table class="sog-table"><thead><tr>'
+                        + '<th style="width:90px">Episode</th><th>Titel</th><th style="width:150px">Position</th>'
+                        + '<th style="width:120px">Quelle</th><th style="width:90px" class="sog-num">Conf.</th>'
+                        + '<th style="width:110px">Aktion</th></tr></thead><tbody>';
+
+                    for (var i = 0; i < series.specials.length; i++) {
+                        var sp = series.specials[i];
+                        var tone = sp.action === 'held' ? 'warn'
+                            : (sp.action === 'skipped' ? 'muted'
+                                : (sp.action === 'unchanged' ? 'info' : 'ok'));
+
+                        html += '<tr>';
+                        html += '<td>' + esc(sp.seasonEpisode || '') + '</td>';
+                        html += '<td><div class="sog-series-name">' + esc(sp.title) + '</div>';
+                        if (sp.reasoning) {
+                            html += '<div class="sog-series-path">' + esc(sp.reasoning) + '</div>';
+                        }
+                        html += '</td>';
+                        html += '<td>' + esc(sp.position || '\u2013') + '</td>';
+                        html += '<td>' + badge(sp.sourceLabel || '\u2013', sp.source === 'Tvdb' ? 'accent' : 'muted') + '</td>';
+                        html += '<td class="sog-num">' + (sp.confidence === null || sp.confidence === undefined ? '\u2013' : num(sp.confidence, 2)) + '</td>';
+                        html += '<td>' + badge(sp.action, tone) + '</td>';
+                        html += '</tr>';
+                    }
+
+                    html += '</tbody></table></div>';
+                } else {
+                    html += '<div class="sog-empty">Keine Specials in Season 00 gefunden.</div>';
+                }
+
+                if (series.issues && series.issues.length) {
+                    html += '<div class="sog-issues"><div class="sog-detail-title">Befunde (' + series.issues.length + ')</div>';
+                    for (var j = 0; j < series.issues.length; j++) {
+                        var issue = series.issues[j];
+                        var tone2 = issue.severity === 'Error' ? 'error' : (issue.severity === 'Warning' ? 'warn' : 'info');
+                        html += '<div class="sog-issue ' + tone2 + '">'
+                            + '<span class="sog-issue-code">' + esc(issue.code) + '</span>'
+                            + '<span>' + esc(issue.message) + '</span></div>';
+                    }
+                    html += '</div>';
+                }
+
+                if (series.notes && series.notes.length) {
+                    html += '<div class="sog-issues"><div class="sog-detail-title">Hinweise</div>';
+                    for (var k = 0; k < series.notes.length; k++) {
+                        html += '<div class="sog-issue info"><span>' + esc(series.notes[k]) + '</span></div>';
+                    }
+                    html += '</div>';
+                }
+
+                html += '<div class="sog-hint" style="margin-top:12px">Serien-ID: ' + esc(series.seriesId) + '</div>';
+                html += '</div>';
+                return html;
+            }
+
+            function wireRows() {
+                var rows = document.querySelectorAll('.sog-series-row');
+                var i;
+                for (i = 0; i < rows.length; i++) {
+                    rows[i].addEventListener('click', function (event) {
+                        if (event.target && event.target.classList.contains('sog-row-scan')) { return; }
+                        var index = this.getAttribute('data-sog-index');
+                        var detail = document.querySelector('[data-sog-detail="' + index + '"]');
+                        if (detail) {
+                            detail.style.display = detail.style.display === 'none' ? '' : 'none';
+                        }
+                    });
+                }
+
+                var scanButtons = document.querySelectorAll('.sog-row-scan');
+                for (i = 0; i < scanButtons.length; i++) {
+                    scanButtons[i].addEventListener('click', function (event) {
+                        event.stopPropagation();
+                        startScan(false, false, [this.getAttribute('data-series')]);
+                    });
+                }
+            }
+
+            /* ---------------- Scan ---------------- */
+
+            function setProgress(visible, text, percent) {
+                var box = el('sogProgress');
+                box.classList.toggle('is-visible', visible === true);
+                if (text !== undefined && text !== null) { el('sogProgressText').textContent = text; }
+                if (percent !== undefined && percent !== null) {
+                    el('sogProgressBar').style.width = Math.max(0, Math.min(100, percent)) + '%';
+                }
+            }
+
+            function startScan(apply, force, seriesIds) {
+                var payload = { Apply: apply === true, Force: force === true, SeriesIds: seriesIds || null };
+
+                setProgress(true, apply ? 'Starte Anwendung \u2026' : 'Starte Pruefung \u2026', 2);
+
+                return post('Scan', payload).then(function (result) {
+                    if (!result || result.started !== true) {
+                        setProgress(false);
+                        toast((result && result.error) || 'Scan konnte nicht gestartet werden.', 'warn');
+                        return;
+                    }
+                    beginPolling();
+                }).catch(function () {
+                    setProgress(false);
+                    toast('Scan konnte nicht gestartet werden.', 'error');
+                });
+            }
+
+            function beginPolling() {
+                if (state.pollTimer) { window.clearInterval(state.pollTimer); }
+                state.pollTimer = window.setInterval(pollStatus, POLL_MS);
+                pollStatus();
+            }
+
+            function pollStatus() {
+                ApiClient.getJSON(api('Status')).then(function (status) {
+                    setProgress(true, status.step || 'Arbeite \u2026', status.progress || 0);
+
+                    if (status.isRunning) {
+                        return;
+                    }
+
+                    if (state.pollTimer) {
+                        window.clearInterval(state.pollTimer);
+                        state.pollTimer = null;
+                    }
+
+                    window.setTimeout(function () { setProgress(false); }, 900);
+
+                    if (status.error) {
+                        toast(status.error, 'error');
+                    } else if (status.message) {
+                        toast(status.message, 'ok');
+                    }
+
+                    loadReport();
+                    loadSnapshots();
+                }).catch(function () {
+                    if (state.pollTimer) {
+                        window.clearInterval(state.pollTimer);
+                        state.pollTimer = null;
+                    }
+                    setProgress(false);
+                });
+            }
+
+            function confirmApply() {
+                var dry = !state.config || state.config.DryRun !== false;
+
+                if (!dry) {
+                    return window.confirm('Sortierung jetzt schreiben? Vorher wird automatisch ein Snapshot angelegt.');
+                }
+
+                return window.confirm('DryRun ist aktiv.\n\nTrotzdem jetzt schreiben? Es wird vorher ein Snapshot angelegt, ' +
+                    'der jederzeit zurueckgespielt werden kann.');
+            }
+
+            /* ---------------- Snapshots ---------------- */
+
+            function loadSnapshots() {
+                return ApiClient.getJSON(api('Snapshots')).then(function (list) {
+                    state.snapshots = list || [];
+                    renderSnapshots();
+                }).catch(function () {
+                    state.snapshots = [];
+                    renderSnapshots();
+                });
+            }
+
+            function renderSnapshots() {
+                var body = el('sogSnapshotBody');
+                if (!state.snapshots.length) {
+                    body.innerHTML = '<tr><td colspan="5" class="sog-empty">Keine Snapshots vorhanden.</td></tr>';
+                    return;
+                }
+
+                var html = '';
+                for (var i = 0; i < state.snapshots.length; i++) {
+                    var snapshot = state.snapshots[i];
+                    var names = (snapshot.series || []).map(function (s) {
+                        return esc(s.seriesName || s.seriesId) + ' <span class="sog-hint">(' + s.entryCount + ')</span>';
+                    }).join('<br />');
+
+                    html += '<tr>';
+                    html += '<td>' + esc(new Date(snapshot.createdAt).toLocaleString()) + '</td>';
+                    html += '<td>' + badge(snapshot.kind, snapshot.kind === 'rollback' ? 'info' : 'accent') + '</td>';
+                    html += '<td class="sog-num">' + (snapshot.entryCount || 0) + '</td>';
+                    html += '<td>' + (names || '<span class="sog-hint">\u2013</span>') + '</td>';
+                    html += '<td>'
+                        + '<button type="button" class="sog-btn sog-btn-ghost sog-snap-view" data-id="' + esc(snapshot.snapshotId) + '">Diff</button> '
+                        + '<button type="button" class="sog-btn sog-btn-cyan sog-snap-rollback" data-id="' + esc(snapshot.snapshotId) + '">Zurueck</button> '
+                        + '<button type="button" class="sog-btn sog-btn-danger sog-snap-delete" data-id="' + esc(snapshot.snapshotId) + '">Loeschen</button>'
+                        + '</td>';
+                    html += '</tr>';
+                }
+
+                body.innerHTML = html;
+
+                var i2;
+                var viewButtons = document.querySelectorAll('.sog-snap-view');
+                for (i2 = 0; i2 < viewButtons.length; i2++) {
+                    viewButtons[i2].addEventListener('click', function () {
+                        showSnapshot(this.getAttribute('data-id'));
+                    });
+                }
+
+                var rollbackButtons = document.querySelectorAll('.sog-snap-rollback');
+                for (i2 = 0; i2 < rollbackButtons.length; i2++) {
+                    rollbackButtons[i2].addEventListener('click', function () {
+                        var id = this.getAttribute('data-id');
+                        if (window.confirm('Diesen Snapshot komplett zuruecksetzen?')) {
+                            rollback(id, null);
+                        }
+                    });
+                }
+
+                var deleteButtons = document.querySelectorAll('.sog-snap-delete');
+                for (i2 = 0; i2 < deleteButtons.length; i2++) {
+                    deleteButtons[i2].addEventListener('click', function () {
+                        var id = this.getAttribute('data-id');
+                        if (window.confirm('Snapshot endgueltig loeschen?')) {
+                            deleteSnapshot(id);
+                        }
+                    });
+                }
+            }
+
+            function showSnapshot(snapshotId) {
+                var host = el('sogSnapshotDetail');
+                host.innerHTML = '<div class="sog-empty">Lade Snapshot \u2026</div>';
+
+                ApiClient.getJSON(api('Snapshots/' + encodeURIComponent(snapshotId))).then(function (detail) {
+                    if (!detail) {
+                        host.innerHTML = '<div class="sog-empty">Snapshot nicht gefunden.</div>';
+                        return;
+                    }
+
+                    var html = '<div class="sog-section"><div class="sog-section-head">'
+                        + '<h2>Snapshot ' + esc(detail.snapshotId) + ' \u00b7 ' + esc(new Date(detail.createdAt).toLocaleString())
+                        + ' \u00b7 ' + (detail.entryCount || 0) + ' Eintraege</h2></div><div style="padding:12px">';
+
+                    html += '<div class="sog-table-wrap"><table class="sog-table"><thead><tr>'
+                        + '<th>Item</th><th style="width:130px">Serie</th><th style="width:260px">Vorher</th>'
+                        + '<th style="width:260px">Nachher</th><th style="width:110px">Aktion</th></tr></thead><tbody>';
+
+                    for (var i = 0; i < detail.entries.length; i++) {
+                        var entry = detail.entries[i];
+                        html += '<tr>';
+                        html += '<td><div class="sog-series-name">' + esc(entry.itemName || entry.itemId) + '</div>'
+                            + '<div class="sog-series-path">S' + (entry.seasonNumber || 0) + 'E' + (entry.episodeNumber || 0) + '</div></td>';
+                        html += '<td>' + esc(entry.seriesName || '') + '</td>';
+                        html += '<td class="sog-diff">' + diffText(entry.before) + '</td>';
+                        html += '<td class="sog-diff">' + diffText(entry.after) + '</td>';
+                        html += '<td><button type="button" class="sog-btn sog-btn-ghost sog-snap-series-rollback" data-id="'
+                            + esc(detail.snapshotId) + '" data-series="' + esc(entry.seriesId) + '">Serie zurueck</button></td>';
+                        html += '</tr>';
+                    }
+
+                    html += '</tbody></table></div></div></div>';
+                    host.innerHTML = html;
+
+                    var buttons = document.querySelectorAll('.sog-snap-series-rollback');
+                    for (var j = 0; j < buttons.length; j++) {
+                        buttons[j].addEventListener('click', function () {
+                            var id = this.getAttribute('data-id');
+                            var seriesId = this.getAttribute('data-series');
+                            if (window.confirm('Nur diese Serie auf den Snapshot-Stand zuruecksetzen?')) {
+                                rollback(id, seriesId);
+                            }
+                        });
+                    }
+                }).catch(function () {
+                    host.innerHTML = '<div class="sog-empty">Snapshot konnte nicht geladen werden.</div>';
+                });
+            }
+
+            function diffText(values) {
+                if (!values) { return '\u2013'; }
+                var parts = [];
+                if (values.airsBeforeSeasonNumber) {
+                    parts.push('before S' + values.airsBeforeSeasonNumber + 'E' + (values.airsBeforeEpisodeNumber || 1));
+                }
+                if (values.airsAfterSeasonNumber) {
+                    parts.push('after S' + values.airsAfterSeasonNumber);
+                }
+                if (values.indexNumber) { parts.push('#' + values.indexNumber); }
+                if (values.sortName) { parts.push(esc(values.sortName)); }
+                return parts.length ? '<b>' + parts.join('</b> \u00b7 <b>') + '</b>' : 'keine';
+            }
+
+            function rollback(snapshotId, seriesId) {
+                var url = api('Snapshots/' + encodeURIComponent(snapshotId) + '/Rollback',
+                    seriesId ? { seriesId: seriesId } : undefined);
+
+                ApiClient.ajax({ type: 'POST', url: url, dataType: 'json' }).then(function (result) {
+                    var message = result && result.messages && result.messages.length
+                        ? result.messages.join(' ')
+                        : 'Rollback abgeschlossen.';
+                    toast(message, 'ok');
+                    loadSnapshots();
+                    loadReport();
+                }).catch(function () {
+                    toast('Rollback fehlgeschlagen.', 'error');
+                });
+            }
+
+            function deleteSnapshot(snapshotId) {
+                ApiClient.ajax({
+                    type: 'DELETE',
+                    url: api('Snapshots/' + encodeURIComponent(snapshotId)),
+                    dataType: 'json'
+                }).then(function () {
+                    toast('Snapshot geloescht.', 'ok');
+                    el('sogSnapshotDetail').innerHTML = '';
+                    loadSnapshots();
+                }).catch(function () {
+                    toast('Snapshot konnte nicht geloescht werden.', 'error');
+                });
+            }
+
+            /* ---------------- Connection tests ---------------- */
+
+            function testConnection(kind, label) {
+                return saveConfig().then(function () {
+                    return post('Test/' + kind);
+                }).then(function (result) {
+                    toast(label + ': ' + ((result && result.message) || 'keine Antwort'),
+                        result && result.success ? 'ok' : 'warn');
+                }).catch(function () {
+                    toast(label + ': Test fehlgeschlagen.', 'error');
+                });
+            }
+
+            function downloadExport(format) {
+                var url = api('Report/Export', { format: format, api_key: ApiClient.accessToken() });
+                window.location.href = url;
+            }
+
+            /* ---------------- Wiring ---------------- */
+
+            function wire() {
+                var tabs = document.querySelectorAll('.sog-tab');
+                for (var i = 0; i < tabs.length; i++) {
+                    tabs[i].addEventListener('click', function () {
+                        activateTab(this.getAttribute('data-sog-tab'));
+                    });
+                }
+
+                var heads = document.querySelectorAll('.sog-section-head');
+                for (var j = 0; j < heads.length; j++) {
+                    heads[j].addEventListener('click', function () {
+                        this.parentNode.classList.toggle('is-collapsed');
+                    });
+                }
+
+                el('sogScanBtn').addEventListener('click', function () { startScan(false, false, null); });
+                el('sogApplyBtn').addEventListener('click', function () {
+                    if (confirmApply()) { startScan(true, true, null); }
+                });
+                el('sogCancelScan').addEventListener('click', function () {
+                    ApiClient.ajax({ type: 'POST', url: api('Scan/Cancel'), dataType: 'json' })
+                        .then(function () { toast('Abbruch angefordert.', 'warn'); });
+                });
+
+                el('sogSearch').addEventListener('input', renderOverview);
+                el('sogStatusFilter').addEventListener('change', renderOverview);
+
+                el('sogExportJson').addEventListener('click', function () { downloadExport('json'); });
+                el('sogExportCsv').addEventListener('click', function () { downloadExport('csv'); });
+
+                el('sogSaveConfig').addEventListener('click', function () { saveConfig(); });
+                el('sogReloadConfig').addEventListener('click', function () {
+                    loadConfig().then(function () { toast('Formular zurueckgesetzt.', 'info'); });
+                });
+
+                el('sogTestTvdb').addEventListener('click', function () { testConnection('Tvdb', 'TVDB'); });
+                el('sogTestTmdb').addEventListener('click', function () { testConnection('Tmdb', 'TMDB'); });
+                el('sogTestAi').addEventListener('click', function () { testConnection('Ai', 'KI-Endpoint'); });
+
+                el('sogClearCache').addEventListener('click', function () {
+                    post('Cache/Clear').then(function (result) {
+                        toast('Cache geleert (' + ((result && result.removed) || 0) + ' Eintraege).', 'ok');
+                    });
+                });
+
+                el('sogRefreshSnapshots').addEventListener('click', function () { loadSnapshots(); });
+            }
+
+            function init() {
+                if (state.initialized) { return; }
+                state.initialized = true;
+
+                wire();
+
+                ApiClient.getJSON(api('Libraries')).then(function (libraries) {
+                    state.libraries = libraries || [];
+                    renderLibrarySelection();
+                }).catch(function () { state.libraries = []; });
+
+                loadConfig().catch(function () {
+                    toast('Konfiguration konnte nicht geladen werden.', 'error');
+                });
+
+                loadReport();
+                pollStatus();
+            }
+
+            init();
+        })();
+    </script>
+</div>
+</body>
+</html>

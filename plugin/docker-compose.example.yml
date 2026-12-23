@@ -1,0 +1,28 @@
+# Beispiel: Jellyfin mit dem gebauten Plugin.
+#
+# 1. Artefakt bauen:
+#      cd plugin
+#      DOCKER_BUILDKIT=1 docker build --target artifacts --output type=local,dest=./dist .
+#
+# 2. Starten:
+#      docker compose -f docker-compose.example.yml up -d
+#
+# Der Plugin-Ordner wird read-only eingebunden - Jellyfin liest die DLL beim Start.
+
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.4
+    container_name: jellyfin
+    restart: unless-stopped
+    environment:
+      - JELLYFIN_PublishedServerUrl=http://localhost:8096
+    ports:
+      - "8096:8096"
+    volumes:
+      - ./config:/config
+      - ./media:/media
+      # Nur die Plugin-DLL + meta.json einbinden, nicht den kompletten Build-Ordner.
+      - ./dist/SpecialsOrderGuard:/config/plugins/SpecialsOrderGuard:ro
+    # Optional: KI-Endpoint auf dem Host erreichbar machen (Beispiel Ollama auf Port 11434).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
