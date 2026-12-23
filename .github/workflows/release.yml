@@ -51,8 +51,6 @@ jobs:
           fetch-depth: 0
 
       - name: Zielversion auf nuget.org pruefen
-        env:
-          TARGET_VERSION: ${{ env.JELLYFIN_VERSION }}
         run: |
           set -euo pipefail
 
@@ -60,7 +58,7 @@ jobs:
           # Zielversion dort nicht, bricht "dotnet publish" sonst mit einem
           # schwer lesbaren NU1102 ab - hier gibt es stattdessen eine klare Ansage.
           curl -fsSL https://api.nuget.org/v3-flatcontainer/jellyfin.controller/index.json -o "$RUNNER_TEMP/jellyfin.controller.json"
-          python3 - "$TARGET_VERSION" "$RUNNER_TEMP/jellyfin.controller.json" <<'PY'
+          python3 - "$JELLYFIN_VERSION" "$RUNNER_TEMP/jellyfin.controller.json" <<'PY'
           import json, sys
 
           target, path = sys.argv[1], sys.argv[2]
