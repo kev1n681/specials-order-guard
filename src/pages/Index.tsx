@@ -116,6 +116,7 @@ plugin/
 │   │   ├── SnapshotService.cs       # JSON-Snapshots + Rotation
 │   │   ├── ProviderMatcher.cs       # Provider- <-> Datei-Zuordnung
 │   │   ├── LocalContentAnalyzer.cs  # Dateiname, NFO, Untertitel
+│   │   ├── EpisodeNamingAnalyzer.cs # Special vs. regulaere Folge
 │   │   └── ReportModels.cs          # Bericht + CSV-Export
 │   ├── Providers/                   # TvdbClient, TmdbClient, AiPlacementClient
 │   ├── Services/                    # Scanner, Resolver, Engine, Applier,
@@ -172,7 +173,7 @@ const PHASES = [
   {
     icon: ShieldCheck,
     title: "Phase 2 · Pruefen",
-    body: "Fehlende Specials, nicht zuordenbare Dateien, Duplikate, Laufzeitabweichungen, unvollstaendige Metadaten, unlesbare Dateien, fehlender Video-Stream, KI-Unsicherheit, Episodenluecken. Ergebnis ist ein Ampel-Status pro Serie.",
+    body: "Specials und regulaere Staffeln werden strikt getrennt: OVA/OAD/SP-Kennungen gelten als Special, SxxEyy/Ep.-NN-Namen als regulaere Folge. Geprueft werden fehlende Specials, bereits in Staffeln integrierte Specials, Dateien ohne Staffelzuordnung, Duplikate, Laufzeitabweichungen, unvollstaendige Metadaten, unlesbare Dateien, fehlender Video-Stream, KI-Unsicherheit und Episodenluecken. Ergebnis ist ein Ampel-Status pro Serie.",
   },
   {
     icon: Layers,
@@ -655,8 +656,9 @@ const Index = () => {
               <p>
                 Abgedeckt: AirsBefore/AirsAfter-Uebersetzung, Staffelende, deterministische
                 Reihenfolge, alle Statuspfade der Integritaetspruefung, Provider-Matching
-                inkl. Levenshtein, Dateiname/NFO/Untertitel-Analyse, Snapshot-Round-Trip und
-                Rotation, Plan-Erzeugung, KI-JSON-Parsing und CSV-Export.
+                inkl. Levenshtein, Namensanalyse (Special vs. regulaere Folge),
+                Dateiname/NFO/Untertitel-Analyse, Snapshot-Round-Trip und Rotation,
+                Plan-Erzeugung, KI-JSON-Parsing und CSV-Export.
               </p>
             </CardContent>
           </Card>

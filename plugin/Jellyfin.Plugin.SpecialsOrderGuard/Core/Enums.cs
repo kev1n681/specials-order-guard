@@ -138,8 +138,12 @@ public static class IssueCodes
     /// <summary>Kein Video-Stream vorhanden.</summary>
     public const string NoVideoStream = "NO_VIDEO_STREAM";
 
-    /// <summary>Regulaere Folge liegt faelschlich in Season 00.</summary>
-    public const string SuspectedMisplacedRegular = "SUSPECTED_MISPLACED_REGULAR";
+    /// <summary>Datei ist keine Special-Datei, sondern eine regulaere Folge ohne
+    /// Staffel-/Episodenzuordnung (Jellyfin legt sie deshalb in Season 00 ab).</summary>
+    public const string UnassignedEpisode = "UNASSIGNED_EPISODE";
+
+    /// <summary>Erwarteter Special steckt bereits als regulaere Folge in einer Staffel.</summary>
+    public const string IntegratedSpecial = "INTEGRATED_SPECIAL";
 
     /// <summary>KI-Vorschlag unterhalb des Schwellenwerts.</summary>
     public const string AiUncertain = "AI_UNCERTAIN";

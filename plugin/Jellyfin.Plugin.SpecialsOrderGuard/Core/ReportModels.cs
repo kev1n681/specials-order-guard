@@ -128,8 +128,20 @@ public sealed class SeriesReport
     /// <summary>Gets or sets die Anzahl erwarteter Specials.</summary>
     public int ExpectedSpecialCount { get; set; }
 
+    /// <summary>Gets or sets die Anzahl erwarteter Specials, die bereits in einer Staffel stecken.</summary>
+    public int IntegratedSpecialCount { get; set; }
+
+    /// <summary>Gets or sets die Anzahl der Dateien ohne Staffel-/Episodenzuordnung.</summary>
+    public int UnassignedEpisodeCount { get; set; }
+
     /// <summary>Gets or sets die Anzahl zu schreibender Aenderungen.</summary>
     public int PlannedChangeCount { get; set; }
+
+    /// <summary>Gets die Dateien ohne Staffel-/Episodenzuordnung (keine Specials).</summary>
+    public List<UnassignedEpisodeEntry> UnassignedEpisodes { get; set; } = new();
+
+    /// <summary>Gets die erwarteten Specials, die bereits in einer regulaeren Staffel stecken.</summary>
+    public List<IntegratedSpecialEntry> IntegratedSpecials { get; set; } = new();
 
     /// <summary>Gets or sets die geplante Abspielreihenfolge.</summary>
     public string PlaybackOrder { get; set; } = string.Empty;
@@ -229,6 +241,40 @@ public sealed class IssueReportEntry
 
     /// <summary>Gets or sets der Item-Titel.</summary>
     public string? ItemTitle { get; set; }
+}
+
+/// <summary>
+/// Eine Datei, die keine Special-Datei ist, aber auch keiner regulaeren
+/// Staffel/Episode zugeordnet werden konnte.
+/// </summary>
+public sealed class UnassignedEpisodeEntry
+{
+    /// <summary>Gets or sets der Titel.</summary>
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets der Dateipfad.</summary>
+    public string? Path { get; set; }
+
+    /// <summary>Gets or sets die vermutete Position.</summary>
+    public string? Guess { get; set; }
+
+    /// <summary>Gets or sets die Begruendung.</summary>
+    public string? Reason { get; set; }
+}
+
+/// <summary>
+/// Ein erwarteter Special, der bereits als regulaere Folge in einer Staffel steckt.
+/// </summary>
+public sealed class IntegratedSpecialEntry
+{
+    /// <summary>Gets or sets der Titel.</summary>
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets die Staffel/Episode, in der der Special steckt.</summary>
+    public string? SeasonEpisode { get; set; }
+
+    /// <summary>Gets or sets die Begruendung.</summary>
+    public string? Reason { get; set; }
 }
 
 /// <summary>

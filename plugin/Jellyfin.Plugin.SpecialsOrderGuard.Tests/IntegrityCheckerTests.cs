@@ -229,4 +229,67 @@ public class IntegrityCheckerTests
         Assert.Equal(SeriesStatus.CompleteDryRunReady, result.Status);
         Assert.DoesNotContain(result.Issues, i => i.Code == IssueCodes.MissingSpecial);
     }
+
+    [Fact]
+    public void UnassignedRegularEpisodes_AreReportedWithoutBlocking()
+    {
+        var analysis = BuildAnalysis(Special("a"));
+        analysis.UnassignedEpisodes.Add(new UnassignedEpisode
+        {
+            Id = "u1",
+            Title = "Motto.To.Love.Ru.Trouble.Ep.01",
+            Reason = "Name nennt Episode 01 ohne Staffel",
+            GuessedEpisode = 1
+        });
+
+        var result = IntegrityChecker.Evaluate(analysis, Options());
+
+        Assert.True(result.HasUnassignedEpisodes);
+        Assert.Contains(result.Issues, i => i.Code == IssueCodes.UnassignedEpisode && !i.IsBlocking);
+        Assert.Equal(SeriesStatus.CompleteDryRunReady, result.Status);
+        Assert.True(result.EligibleForApply);
+    }
+
+    [Fact]
+    public void IntegratedExpectedSpecials_ProduceNoSpecialsStatus()
+    {
+        var analysis = BuildAnalysis();
+        analysis.ExpectedSpecials.Add(new ExpectedSpecial
+        {
+            Title = "Ilses Notizbuch",
+            ProviderEpisodeIndex = 1,
+            IntegratedSlot = new EpisodeSlot(1, 3),
+            IntegratedReason = "Titel entspricht S01E03"
+        });
+
+        var result = IntegrityChecker.Evaluate(analysis, Options());
+
+        Assert.Equal(SeriesStatus.NoSpecials, result.Status);
+        Assert.Equal(1, result.IntegratedSpecialCount);
+        Assert.Contains(result.Issues, i => i.Code == IssueCodes.IntegratedSpecial && !i.IsBlocking);
+        Assert.DoesNotContain(result.Issues, i => i.Code == IssueCodes.MissingSpecial);
+    }
+
+    [Fact]
+    public void NotIntegratedExpectedSpecial_StillHoldsSeries()
+    {
+        var analysis = BuildAnalysis();
+        analysis.ExpectedSpecials.Add(new ExpectedSpecial
+        {
+            Title = "Ilses Notizbuch",
+            ProviderEpisodeIndex = 1,
+            IntegratedSlot = new EpisodeSlot(1, 3),
+            IntegratedReason = "Titel entspricht S01E03"
+        });
+        analysis.ExpectedSpecials.Add(new ExpectedSpecial
+        {
+            Title = "Ein wirklich fehlender Special",
+            ProviderEpisodeIndex = 2
+        });
+
+        var result = IntegrityChecker.Evaluate(analysis, Options());
+
+        Assert.Equal(SeriesStatus.HoldIncomplete, result.Status);
+        Assert.Contains(result.Issues, i => i.Code == IssueCodes.MissingSpecial);
+    }
 }

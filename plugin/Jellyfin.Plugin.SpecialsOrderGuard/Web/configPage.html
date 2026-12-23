@@ -356,6 +356,7 @@
         .sog-series-row { cursor: pointer; }
         .sog-series-name { font-weight: 600; }
         .sog-series-path { color: var(--sog-text-mute); font-size: 11.5px; word-break: break-all; }
+        .sog-note-warn { font-size: 11px; color: #ecc583; }
 
         .sog-order {
             font-family: ui-monospace, Menlo, Consolas, monospace;
@@ -1623,7 +1624,11 @@
                 html += '<div class="sog-series-path">' + esc(series.libraryName || '') + '</div></td>';
                 html += '<td class="sog-num">' + (series.regularEpisodeCount || 0) + '</td>';
                 html += '<td class="sog-num">' + (series.localSpecialCount || 0)
-                    + ' <span class="sog-hint">/ ' + (series.expectedSpecialCount || 0) + '</span></td>';
+                    + ' <span class="sog-hint">/ ' + (series.expectedSpecialCount || 0) + '</span>';
+                if (series.unassignedEpisodeCount) {
+                    html += '<div class="sog-note-warn">+' + series.unassignedEpisodeCount + ' ohne Staffel</div>';
+                }
+                html += '</td>';
                 html += '<td class="sog-num">' + (series.plannedChangeCount || 0) + '</td>';
                 html += '<td><button type="button" class="sog-btn sog-btn-ghost sog-row-scan" data-series="'
                     + esc(series.seriesId) + '">Pruefen</button></td>';
@@ -1668,7 +1673,57 @@
 
                     html += '</tbody></table></div>';
                 } else {
-                    html += '<div class="sog-empty">Keine Specials in Season 00 gefunden.</div>';
+                    html += '<div class="sog-empty">Keine Specials in Season 00 gefunden.'
+                        + (series.integratedSpecialCount ? ' Erwartete Specials stecken bereits in den Staffeln - siehe unten.' : '')
+                        + '</div>';
+                }
+
+                if (series.integratedSpecials && series.integratedSpecials.length) {
+                    html += '<div class="sog-detail-title" style="margin-top:14px">Bereits in regulaeren Staffeln enthalten ('
+                        + series.integratedSpecials.length + ')</div>';
+                    html += '<div class="sog-table-wrap"><table class="sog-table"><thead><tr>'
+                        + '<th>Titel</th><th style="width:130px">Enthalten in</th><th style="width:260px">Begruendung</th>'
+                        + '</tr></thead><tbody>';
+                    for (var m = 0; m < series.integratedSpecials.length; m++) {
+                        var integrated = series.integratedSpecials[m];
+                        html += '<tr><td>' + esc(integrated.title) + '</td>';
+                        html += '<td>' + esc(integrated.seasonEpisode || '\u2013') + '</td>';
+                        html += '<td class="sog-series-path">' + esc(integrated.reason || '') + '</td></tr>';
+                    }
+                    html += '</tbody></table></div>';
+                }
+
+                if (series.unassignedEpisodes && series.unassignedEpisodes.length) {
+                    var unassigned = series.unassignedEpisodes;
+                    var maxUnassigned = 100;
+
+                    html += '<div class="sog-detail-title" style="margin-top:14px">Keine Specials - ohne Staffelzuordnung ('
+                        + (series.unassignedEpisodeCount || unassigned.length) + ')</div>';
+                    html += '<div class="sog-hint" style="margin-bottom:8px">Diese Dateien sehen wie regulaere Folgen aus, '
+                        + 'haben aber keine Staffel-/Episodenzuordnung. Sie werden nicht als Specials behandelt. '
+                        + 'Bitte Ordner-/Dateinamen korrigieren (z. B. "Serie S01E01.mkv" im Staffelordner).</div>';
+                    html += '<div class="sog-table-wrap"><table class="sog-table"><thead><tr>'
+                        + '<th>Titel</th><th style="width:200px">Vermutete Position</th><th>Begruendung</th>'
+                        + '</tr></thead><tbody>';
+
+                    var shown = Math.min(unassigned.length, maxUnassigned);
+                    for (var u = 0; u < shown; u++) {
+                        var entry = unassigned[u];
+                        html += '<tr><td><div class="sog-series-name">' + esc(entry.title) + '</div>';
+                        if (entry.path) {
+                            html += '<div class="sog-series-path">' + esc(entry.path) + '</div>';
+                        }
+                        html += '</td>';
+                        html += '<td>' + esc(entry.guess || '\u2013') + '</td>';
+                        html += '<td class="sog-series-path">' + esc(entry.reason || '') + '</td></tr>';
+                    }
+
+                    if (unassigned.length > shown) {
+                        html += '<tr><td colspan="3" class="sog-hint">\u2026 und ' + (unassigned.length - shown)
+                            + ' weitere Dateien.</td></tr>';
+                    }
+
+                    html += '</tbody></table></div>';
                 }
 
                 if (series.issues && series.issues.length) {

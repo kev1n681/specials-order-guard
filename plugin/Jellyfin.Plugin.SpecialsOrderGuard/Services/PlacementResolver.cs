@@ -24,6 +24,15 @@ public sealed class PlacementResolver
     private const double ConfidenceLocalAirDate = 0.55d;
     private const double ConfidenceLocalAbsolute = 0.70d;
 
+    /// <summary>Ab dieser Titelaehnlichkeit gilt ein erwarteter Special als bereits in einer Staffel enthalten.</summary>
+    private const double IntegratedTitleThreshold = 0.85d;
+
+    /// <summary>Platzhaltertitel wie "Special 1" sind fuer den Titelabgleich unbrauchbar.</summary>
+    private static readonly System.Text.RegularExpressions.Regex IntegratedPlaceholderTitle = new(
+        @"^(?:special|specials|extra|extras|movie|ova|oad|ona)\d*$",
+        System.Text.RegularExpressions.RegexOptions.Compiled
+        | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     private readonly TvdbClient _tvdbClient;
     private readonly TmdbClient _tmdbClient;
     private readonly AiPlacementClient _aiClient;
@@ -82,6 +91,8 @@ public sealed class PlacementResolver
         await LoadProviderDataAsync(analysis, configuration, cancellationToken).ConfigureAwait(false);
 
         ProviderMatcher.Match(analysis);
+
+        DetectIntegratedSpecials(analysis);
 
         ApplyAbsoluteNumberHints(analysis);
         ApplyAirDateHints(analysis);
@@ -158,6 +169,61 @@ public sealed class PlacementResolver
         special.ResolvedPlacement = PlacementCalculator.Resolve(target, analysis.RegularEpisodes);
         special.Origin = special.ResolvedPlacement.IsEmpty ? PlacementOrigin.None : origin;
         special.ResolvedConfidence = special.ResolvedPlacement.IsEmpty ? 0d : confidence;
+    }
+
+    /// <summary>
+    /// Erkennt erwartete Specials, die bereits als regulaere Episode in einer Staffel stecken.
+    /// Diese Specials fehlen dann nur scheinbar - typisch fuer Serien, deren OVAs in die
+    /// Staffeln integriert wurden.
+    /// </summary>
+    /// <param name="analysis">Die Serienanalyse.</param>
+    public static void DetectIntegratedSpecials(SeriesAnalysis analysis)
+    {
+        ArgumentNullException.ThrowIfNull(analysis);
+
+        foreach (var expected in analysis.ExpectedSpecials)
+        {
+            expected.IntegratedSlot = null;
+            expected.IntegratedReason = null;
+
+            if (expected.MatchedSpecialId is not null || expected.IsExtra)
+            {
+                continue;
+            }
+
+            var normalized = ProviderMatcher.Normalize(expected.Title);
+
+            // Zu kurze oder generische Titel ("Special 1") sind fuer den Abgleich unbrauchbar.
+            if (normalized.Length < 8 || IntegratedPlaceholderTitle.IsMatch(normalized))
+            {
+                continue;
+            }
+
+            var bestSlot = (EpisodeSlot?)null;
+            var bestScore = 0d;
+
+            foreach (var pair in analysis.RegularEpisodeTitles)
+            {
+                if (string.IsNullOrWhiteSpace(pair.Value))
+                {
+                    continue;
+                }
+
+                var score = ProviderMatcher.Similarity(expected.Title, pair.Value);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestSlot = pair.Key;
+                }
+            }
+
+            if (bestSlot is EpisodeSlot slot && bestScore >= IntegratedTitleThreshold)
+            {
+                expected.IntegratedSlot = slot;
+                expected.IntegratedReason =
+                    $"Titel entspricht {slot} (Aehnlichkeit {Math.Round(bestScore * 100d)} %)";
+            }
+        }
     }
 
     private async Task LoadProviderDataAsync(

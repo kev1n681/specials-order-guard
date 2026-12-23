@@ -202,21 +202,47 @@ public sealed class SeriesScanner
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var season = episode.ParentIndexNumber ?? 0;
-            var number = episode.IndexNumber ?? 0;
+            var season = episode.ParentIndexNumber;
+            var number = episode.IndexNumber;
 
-            if (season > 0 && number > 0)
+            if (season is > 0 && number is > 0)
             {
-                var slot = new EpisodeSlot(season, number);
+                var slot = new EpisodeSlot(season.Value, number.Value);
                 analysis.RegularEpisodes.Add(slot);
                 analysis.EpisodeAirDates[slot] = episode.PremiereDate;
+
+                if (!string.IsNullOrWhiteSpace(episode.Name))
+                {
+                    analysis.RegularEpisodeTitles[slot] = episode.Name!;
+                }
+
                 continue;
             }
 
-            if (season == 0)
+            var naming = AnalyzeNaming(episode);
+
+            // Nur Items, die wirklich wie Specials aussehen, werden als Specials behandelt.
+            // Regulaere Folgen, bei denen Jellyfin die Staffel nicht lesen konnte, landen
+            // sonst faelschlich in Season 00 und verwaessern die Special-Pruefung.
+            if (EpisodeNamingAnalyzer.IsSpecialCandidate(naming, seasonZero: season == 0))
             {
                 analysis.Specials.Add(CreateCandidate(episode, configuration));
+                continue;
             }
+
+            analysis.UnassignedEpisodes.Add(new UnassignedEpisode
+            {
+                Id = episode.Id.ToString("N"),
+                Title = episode.Name
+                        ?? System.IO.Path.GetFileNameWithoutExtension(episode.Path ?? string.Empty)
+                        ?? "Episode",
+                Path = episode.Path,
+                SeasonNumber = season,
+                EpisodeNumber = number,
+                GuessedSeason = naming.Season ?? naming.SeasonFromDirectory,
+                GuessedEpisode = naming.Episode,
+                Reason = BuildUnassignedReason(naming, season)
+            });
         }
 
         if (analysis.RegularEpisodes.Count == 0)
@@ -224,7 +250,46 @@ public sealed class SeriesScanner
             analysis.Notes.Add("Keine regulaeren Episoden gefunden - eine Positionierung ist nicht moeglich.");
         }
 
+        if (analysis.UnassignedEpisodes.Count > 0)
+        {
+            analysis.Notes.Add(
+                $"{analysis.UnassignedEpisodes.Count} Datei(en) konnten keiner Staffel/Episode zugeordnet werden. " +
+                "Sie sehen wie regulaere Folgen aus und werden nicht als Specials behandelt.");
+        }
+
+        var specialsWithoutNumber = analysis.Specials.Count(s => s.SeasonNumber is null);
+        if (specialsWithoutNumber > 0)
+        {
+            analysis.Notes.Add(
+                $"{specialsWithoutNumber} Special(s) haben in Jellyfin keine S00E-Nummer. " +
+                "Sie werden trotzdem einsortiert, erscheinen in Jellyfin aber erst nach der Vergabe einer Nummer.");
+        }
+
         return analysis;
+    }
+
+    private static EpisodeNamingInfo AnalyzeNaming(Episode episode)
+    {
+        var name = System.IO.Path.GetFileNameWithoutExtension(episode.Path ?? string.Empty);
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            name = episode.Name ?? string.Empty;
+        }
+
+        return EpisodeNamingAnalyzer.Analyze(
+            name,
+            episode.Name,
+            System.IO.Path.GetDirectoryName(episode.Path));
+    }
+
+    private static string BuildUnassignedReason(EpisodeNamingInfo naming, int? season)
+    {
+        var detail = naming.Describe() ?? "kein Hinweis auf eine Staffel-/Episodennummer im Namen";
+
+        return season == 0
+            ? $"{detail} - liegt aber in Season 00 und wird deshalb nicht als Special behandelt."
+            : $"{detail}, aber nicht in einer Staffel abgelegt - Jellyfin konnte die Staffel nicht bestimmen.";
     }
 
     /// <summary>
@@ -314,19 +379,6 @@ public sealed class SeriesScanner
         }
 
         candidate.LocalAbsoluteEpisodeNumber = local.AbsoluteEpisodeNumber;
-
-        // Liegt eine regulaere Episodenbezeichnung vor, obwohl das Item in Season 00 liegt?
-        if (candidate.SeasonNumber == 0 && episode.Path is not null)
-        {
-            var nameMatch = System.Text.RegularExpressions.Regex.Match(
-                System.IO.Path.GetFileNameWithoutExtension(episode.Path),
-                @"[Ss](?<s>[1-9]\d{0,1})[Ee](?<e>\d{1,3})\b");
-
-            if (nameMatch.Success)
-            {
-                candidate.SuspiciousMisplacedRegular = true;
-            }
-        }
 
         return candidate;
     }

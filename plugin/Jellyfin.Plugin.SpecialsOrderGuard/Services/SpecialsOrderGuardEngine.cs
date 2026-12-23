@@ -260,9 +260,37 @@ public sealed class SpecialsOrderGuardEngine
             RegularEpisodeCount = analysis.RegularEpisodes.Count,
             LocalSpecialCount = analysis.Specials.Count,
             ExpectedSpecialCount = analysis.ExpectedSpecials.Count,
+            IntegratedSpecialCount = analysis.ExpectedSpecials.Count(e => e.IntegratedSlot is not null),
+            UnassignedEpisodeCount = analysis.UnassignedEpisodes.Count,
             PlannedChangeCount = plan?.ChangeCount ?? 0,
             Notes = analysis.Notes.ToList()
         };
+
+        foreach (var unassigned in analysis.UnassignedEpisodes)
+        {
+            report.UnassignedEpisodes.Add(new UnassignedEpisodeEntry
+            {
+                Title = unassigned.Title,
+                Path = unassigned.Path,
+                Guess = unassigned.DescribeGuess(),
+                Reason = unassigned.Reason
+            });
+        }
+
+        foreach (var expected in analysis.ExpectedSpecials)
+        {
+            if (expected.IntegratedSlot is not EpisodeSlot slot)
+            {
+                continue;
+            }
+
+            report.IntegratedSpecials.Add(new IntegratedSpecialEntry
+            {
+                Title = expected.Title,
+                SeasonEpisode = slot.ToString(),
+                Reason = expected.IntegratedReason
+            });
+        }
 
         foreach (var issue in analysis.Issues)
         {

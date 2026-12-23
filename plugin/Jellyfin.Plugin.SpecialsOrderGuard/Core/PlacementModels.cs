@@ -328,9 +328,6 @@ public sealed class SpecialCandidate
     /// <summary>Gets or sets a value indicating whether der Titel als Extra (Trailer etc.) erkannt wurde.</summary>
     public bool IsExtra { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether die Episode vermutlich faelschlich in Season 00 liegt.</summary>
-    public bool SuspiciousMisplacedRegular { get; set; }
-
     /// <summary>Gets or sets a value indicating whether das Item uebersprungen wird.</summary>
     public bool IsIgnored { get; set; }
 
@@ -372,6 +369,68 @@ public sealed class ExpectedSpecial
 
     /// <summary>Gets or sets die zugeordnete lokale Item-ID.</summary>
     public string? MatchedSpecialId { get; set; }
+
+    /// <summary>Gets or sets die regulaere Episode, in der dieser Special bereits steckt.</summary>
+    public EpisodeSlot? IntegratedSlot { get; set; }
+
+    /// <summary>Gets or sets die Begruendung der Integration.</summary>
+    public string? IntegratedReason { get; set; }
+}
+
+/// <summary>
+/// Ein Item, das weder eine zuordenbare regulaere Episode noch ein Special ist.
+/// Typischerweise eine regulaere Folge, deren Staffel/Episode Jellyfin nicht lesen
+/// konnte - sie landet dann ohne Staffelnummer (und damit faktisch in Season 00).
+/// </summary>
+public sealed class UnassignedEpisode
+{
+    /// <summary>Gets or sets die Item-ID.</summary>
+    public required string Id { get; set; }
+
+    /// <summary>Gets or sets der Titel.</summary>
+    public required string Title { get; set; }
+
+    /// <summary>Gets or sets der Dateipfad.</summary>
+    public string? Path { get; set; }
+
+    /// <summary>Gets or sets die von Jellyfin gelesene Staffelnummer (meist <c>null</c>).</summary>
+    public int? SeasonNumber { get; init; }
+
+    /// <summary>Gets or sets die von Jellyfin gelesene Episodennummer (meist <c>null</c>).</summary>
+    public int? EpisodeNumber { get; init; }
+
+    /// <summary>Gets or sets die aus dem Dateinamen gelesene Staffelnummer.</summary>
+    public int? GuessedSeason { get; set; }
+
+    /// <summary>Gets or sets die aus dem Dateinamen gelesene Episodennummer.</summary>
+    public int? GuessedEpisode { get; set; }
+
+    /// <summary>Gets or sets die Begruendung, warum das Item kein Special ist.</summary>
+    public string? Reason { get; set; }
+
+    /// <summary>
+    /// Gets eine lesbare Kurzbeschreibung der vermuteten Position.
+    /// </summary>
+    /// <returns>Die Beschreibung.</returns>
+    public string DescribeGuess()
+    {
+        if (GuessedSeason is int season && GuessedEpisode is int episode)
+        {
+            return $"vermutlich S{season:D2}E{episode:D2}";
+        }
+
+        if (GuessedEpisode is int onlyEpisode)
+        {
+            return $"vermutlich Episode {onlyEpisode:D2} (Staffel unklar)";
+        }
+
+        if (GuessedSeason is int onlySeason)
+        {
+            return $"vermutlich Staffel {onlySeason:D2}";
+        }
+
+        return "Staffel/Episode unklar";
+    }
 }
 
 /// <summary>
@@ -412,8 +471,14 @@ public sealed class SeriesAnalysis
     /// <summary>Gets die Ausstrahlungsdaten der regulaeren Episoden.</summary>
     public Dictionary<EpisodeSlot, DateTime?> EpisodeAirDates { get; } = new();
 
+    /// <summary>Gets die Titel der regulaeren Episoden (fuer den Abgleich integrierter Specials).</summary>
+    public Dictionary<EpisodeSlot, string> RegularEpisodeTitles { get; } = new();
+
     /// <summary>Gets die lokal vorhandenen Specials.</summary>
     public List<SpecialCandidate> Specials { get; } = new();
+
+    /// <summary>Gets die Dateien, die weder Special noch zuordenbare regulaere Episode sind.</summary>
+    public List<UnassignedEpisode> UnassignedEpisodes { get; } = new();
 
     /// <summary>Gets die erwarteten Specials (Provider).</summary>
     public List<ExpectedSpecial> ExpectedSpecials { get; } = new();

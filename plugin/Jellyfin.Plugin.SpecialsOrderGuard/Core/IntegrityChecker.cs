@@ -55,6 +55,12 @@ public sealed class IntegrityResult
     /// <summary>Gets or sets a value indicating whether mindestens eine KI-Position unsicher war.</summary>
     public bool HasAiUncertainty { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether Dateien ohne Staffel-/Episodenzuordnung gefunden wurden.</summary>
+    public bool HasUnassignedEpisodes { get; set; }
+
+    /// <summary>Gets or sets die Anzahl der erwarteten Specials, die bereits in einer Staffel stecken.</summary>
+    public int IntegratedSpecialCount { get; set; }
+
     /// <summary>Gets die IDs der Specials, die nicht angewendet werden duerfen.</summary>
     public HashSet<string> BlockedSpecialIds { get; } = new(StringComparer.Ordinal);
 }
@@ -79,6 +85,7 @@ public static class IntegrityChecker
 
         CheckSpecials(analysis, options, result);
         CheckExpectedSpecials(analysis, options, result);
+        CheckUnassignedEpisodes(analysis, result);
 
         if (options.DetectDuplicates)
         {
@@ -258,20 +265,6 @@ public static class IntegrityChecker
                 blockers++;
             }
 
-            if (special.SuspiciousMisplacedRegular)
-            {
-                result.Issues.Add(new IntegrityIssue
-                {
-                    Code = IssueCodes.SuspectedMisplacedRegular,
-                    Severity = IssueSeverity.Warning,
-                    IsBlocking = false,
-                    ItemId = special.Id,
-                    ItemTitle = special.Title,
-                    Message = "Sieht wie eine regulaere Folge aus, liegt aber in Season 00. Es wird nichts verschoben " +
-                              "oder geloescht - bitte manuell pruefen."
-                });
-            }
-
             if (blockers > 0)
             {
                 result.BlockedSpecialIds.Add(special.Id);
@@ -293,6 +286,21 @@ public static class IntegrityChecker
                 continue;
             }
 
+            if (expected.IntegratedSlot is EpisodeSlot slot)
+            {
+                result.IntegratedSpecialCount++;
+                result.Issues.Add(new IntegrityIssue
+                {
+                    Code = IssueCodes.IntegratedSpecial,
+                    Severity = IssueSeverity.Info,
+                    IsBlocking = false,
+                    ItemTitle = expected.Title,
+                    Message = $"\"{expected.Title}\" steckt bereits als {slot} in der regulaeren Staffel " +
+                              $"({expected.IntegratedReason}). Es ist keine Aktion noetig."
+                });
+                continue;
+            }
+
             var index = expected.ProviderEpisodeIndex is int idx
                 ? $", S00E{idx:D2}"
                 : string.Empty;
@@ -306,6 +314,39 @@ public static class IntegrityChecker
                 Message = $"Erwarteter Special fehlt lokal: \"{expected.Title}\" ({expected.Source}{index})."
             });
         }
+    }
+
+    /// <summary>
+    /// Meldet Dateien, die keine Specials sind, sondern regulaere Folgen ohne
+    /// Staffel-/Episodenzuordnung (Jellyfin legt sie deshalb unter Season 00 ab).
+    /// </summary>
+    private static void CheckUnassignedEpisodes(SeriesAnalysis analysis, IntegrityResult result)
+    {
+        if (analysis.UnassignedEpisodes.Count == 0)
+        {
+            return;
+        }
+
+        result.HasUnassignedEpisodes = true;
+
+        var examples = string.Join(", ", analysis.UnassignedEpisodes
+            .Take(5)
+            .Select(u => $"\"{u.Title}\" ({u.DescribeGuess()})"));
+
+        var suffix = analysis.UnassignedEpisodes.Count > 5
+            ? $" und {analysis.UnassignedEpisodes.Count - 5} weitere"
+            : string.Empty;
+
+        result.Issues.Add(new IntegrityIssue
+        {
+            Code = IssueCodes.UnassignedEpisode,
+            Severity = IssueSeverity.Warning,
+            IsBlocking = false,
+            Message = $"{analysis.UnassignedEpisodes.Count} Datei(en) sehen wie regulaere Folgen aus, haben aber keine " +
+                      "Staffel-/Episodenzuordnung und werden deshalb nicht als Specials behandelt. " +
+                      "Betroffen: " + examples + suffix + ". " +
+                      "Bitte die Ordner-/Dateistruktur korrigieren (z. B. \"Serie S01E01.mkv\" in einem Staffelordner)."
+        });
     }
 
     private static void CheckDuplicates(SeriesAnalysis analysis, IntegrityResult result)
@@ -397,7 +438,13 @@ public static class IntegrityChecker
     {
         var relevant = analysis.Specials.Where(s => !s.IsIgnored).ToList();
 
-        if (relevant.Count == 0 && analysis.ExpectedSpecials.Count == 0)
+        var expectedOpen = analysis.ExpectedSpecials
+            .Where(e => e.MatchedSpecialId is null && e.IntegratedSlot is null && !options.Extras.IsExtra(e.Title))
+            .ToList();
+
+        // Nichts zu tun: keine lokalen Specials und keine offenen Erwartungen. Erwartete
+        // Specials, die bereits in einer Staffel stecken, gelten als erledigt.
+        if (relevant.Count == 0 && expectedOpen.Count == 0)
         {
             return SeriesStatus.NoSpecials;
         }

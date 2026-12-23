@@ -341,8 +341,21 @@ services:
 ### Phase 1 – Daten sammeln und Positionen aufloesen
 
 Fuer jede ausgewaehlte Serie werden die regulaeren Episoden und alle Items aus
-Season 00 gesammelt. Danach wird die Zielposition jedes Specials ueber eine
-Prioritaetskaskade bestimmt:
+Season 00 gesammelt.
+
+**Specials und regulaere Staffeln werden strikt getrennt.** Als Special gilt ein Item, wenn
+sein Name auf ein Special hindeutet (`OVA`, `OAD`, `ONA`, `OAV`, `Special`, `Extra`, `Bonus`,
+`Omake`, `NCOP`/`NCED`, `Opening`/`Ending`, `Movie`, `SP …`) oder wenn es in Season 00 liegt
+und der Name nicht auf eine regulaere Folge zeigt. Ein `SxxEyy.z`-Name bleibt dabei
+Platzierungshinweis (z. B. `Serie - S01E04.5 - OVA`).
+
+Weist der Name dagegen eindeutig auf eine regulaere Folge hin (`S01E05`, `Ep. 12`,
+`Folge 12`, freie Nummer wie `05`), wird die Datei **nicht** als Special gefuehrt - auch
+dann nicht, wenn Jellyfin die Staffel nicht lesen konnte und sie deshalb unter Season 00
+ablegt. Solche Dateien erscheinen im Bericht separat als *ohne Staffelzuordnung*
+(`UNASSIGNED_EPISODE`) und erzeugen keine Special-, Duplikat- oder Fehlmeldung.
+
+Danach wird die Zielposition jedes Specials ueber eine Prioritaetskaskade bestimmt:
 
 | Prioritaet | Quelle | Confidence | Erkennung |
 |---|---|---|---|
@@ -355,6 +368,14 @@ Prioritaetskaskade bestimmt:
 Zusaetzlich werden erwartete Provider-Specials den lokalen Dateien zugeordnet
 (Provider-Episoden-ID → Titelaehnlichkeit ≥ 0,75 → Ausstrahlungsdatum ± 3 Tage →
 greedy nach Index).
+
+**Bereits integrierte Specials** (z. B. Serien, deren OVAs in die Staffeln eingebaut
+wurden): erwartet der Provider einen Special, der lokal nicht in Season 00 liegt, wird
+geprueft, ob eine regulaere Episode denselben Titel traegt (Titelaehnlichkeit ≥ 0,85, keine
+Platzhaltertitel wie `Special 1`). Trifft das zu, gilt der Special als erledigt: der Bericht
+nennt ihn unter *bereits in regulaeren Staffeln enthalten* (`INTEGRATED_SPECIAL`, nur
+Hinweis) und die Serie wird nicht wegen eines scheinbar fehlenden Specials
+zurueckgehalten.
 
 **Uebersetzung der Zielposition in Jellyfin-Felder:**
 
@@ -383,7 +404,8 @@ Geprueft werden unter anderem:
 | `UNREADABLE_FILE` | Datei nicht lesbar |
 | `FILE_TOO_SMALL` | kleiner als die Mindestgroesse |
 | `NO_VIDEO_STREAM` | kein Video-Stream in der Datei |
-| `SUSPECTED_MISPLACED_REGULAR` | regulaere Folge liegt faelschlich in Season 00 (nur Hinweis) |
+| `UNASSIGNED_EPISODE` | Datei ist keine Special-Datei, sondern eine regulaere Folge ohne Staffel-/Episodenzuordnung (nur Hinweis) |
+| `INTEGRATED_SPECIAL` | erwarteter Special steckt bereits als regulaere Episode in einer Staffel (nur Hinweis) |
 | `AI_UNCERTAIN` | KI-Vorschlag unterhalb des Schwellenwerts |
 | `PROVIDER_UNAVAILABLE` | Provider lieferte keine Daten |
 | `EPISODE_GAP` | Luecke in der regulaeren Staffelreihenfolge (nur Hinweis) |
@@ -404,6 +426,13 @@ Daraus wird ein Ampel-Status abgeleitet:
 irgendetwas fehlt oder abweicht.
 **Policy `VerifiedOnly`**: alle eindeutig verifizierten Specials werden einsortiert, der Rest
 wird als Warnung gemeldet.
+
+**Anzeige im Bericht:** Die Spalte *Specials* zeigt `lokal / erwartet`. Eine gelbe
+Zusatzzeile `+N ohne Staffel` bedeutet: N Dateien sehen wie regulaere Folgen aus, sind aber
+keiner Staffel zugeordnet - sie zaehlen nicht als Specials und werden im Detailbereich
+*Keine Specials - ohne Staffelzuordnung* mit Pfad, vermuteter Position und Begruendung
+gelistet. Erwartete, aber lokal fehlende Specials, die bereits in einer Staffel stecken,
+erscheinen unter *Bereits in regulaeren Staffeln enthalten*.
 
 ### Phase 3 – Schreiben
 
@@ -543,7 +572,9 @@ Abgedeckt sind unter anderem:
 * `PlacementCalculatorTests` – AirsBefore/AirsAfter-Uebersetzung, Staffelende,
   Reihenfolge, deterministische Nummerierung.
 * `IntegrityCheckerTests` – alle Statuspfade, Policies, Duplikate, Laufzeittoleranz,
-  KI-Unsicherheit, Luecken.
+  KI-Unsicherheit, Luecken, Dateien ohne Staffelzuordnung, integrierte Specials.
+* `EpisodeNamingAnalyzerTests` – Special-Kennungen, `SxxEyy[.z]`, `Ep. NN`, freie Nummern,
+  Staffelraten aus dem Ordnernamen.
 * `ExtrasFilterTests`, `ProviderMatcherTests` (inkl. Levenshtein),
   `LocalContentAnalyzerTests` (Dateiname, NFO, Untertitel),
   `SnapshotServiceTests` (Round-Trip, Rotation, Diff),
@@ -597,7 +628,7 @@ plugin/
 │   │   ├── Enums.cs, StatusTable.cs
 │   │   ├── PlacementModels.cs, PlacementCalculator.cs
 │   │   ├── PlacementPlanner.cs, IntegrityChecker.cs
-│   │   ├── ProviderMatcher.cs, LocalContentAnalyzer.cs, ExtrasFilter.cs
+│   │   ├── ProviderMatcher.cs, LocalContentAnalyzer.cs, EpisodeNamingAnalyzer.cs, ExtrasFilter.cs
 │   │   ├── SnapshotService.cs, FileCacheStore.cs
 │   │   ├── ReportModels.cs, ReportCsvExporter.cs, PlaybackOrderFormatter.cs
 │   ├── Providers/                   # TvdbClient, TmdbClient, AiPlacementClient
