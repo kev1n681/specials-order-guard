@@ -44,9 +44,12 @@
                Zusammen mit einem auto-fit-Raster hat das die Seite auf mehrere
                Bildschirmbreiten aufgeblaeht - brauchbar war sie nur noch, wenn
                man den Browser-Zoom auf 60% gestellt hat.
-               Deshalb hier eine harte, absolute Obergrenze: die Seite wird nie
-               breiter als 1440px, voellig unabhaengig davon, wie der Host sie
-               vermisst. width: 100% sorgt weiter fuer schmale Fenster.
+               Prozentbreiten bringen hier nichts, weil die Bezugsbreite selbst
+               aus dem Inhalt entsteht. Endgueltig begrenzt wird die Seite
+               deshalb in JavaScript (fitPageWidth setzt eine Pixelbreite aus
+               der Fensterbreite). Die Werte hier sind der Schutz fuer den
+               Moment davor: max-width deckelt den ersten Aufbau, width: 100%
+               gilt fuer schmale Fenster.
             */
             display: block;
             width: 100%;
@@ -658,6 +661,7 @@
         <div class="sog-header-meta">
             <span id="sogDryRunBadge" class="sog-badge warn">DryRun aktiv</span>
             <span id="sogVersionBadge" class="sog-badge">v1.0</span>
+            <span id="sogBuildBadge" class="sog-badge" title="Kennung der eingebetteten GUI">GUI b3</span>
         </div>
     </div>
 
@@ -1019,6 +1023,43 @@
             /* ---------------- Helpers ---------------- */
 
             function el(id) { return document.getElementById(id); }
+
+            /*
+               Das Dashboard vermisst Plugin-Seiten am Inhalt (max-content).
+               Eine Prozentbreite hilft dort nicht, weil die Bezugsbreite
+               selbst aus dem Inhalt entsteht - die Seite waechst dann ueber
+               jeden Bildschirm hinaus. Deshalb hier eine echte Pixelbreite:
+               genau der Platz, den das Fenster ab der linken Seitenkante
+               hergibt. Damit passt die Seite unabhaengig vom Host-Layout
+               immer in den sichtbaren Bereich.
+            */
+            function fitPageWidth() {
+                var page = document.getElementById('SpecialsOrderGuardPage');
+                if (!page || !window.innerWidth) { return; }
+
+                var left = page.getBoundingClientRect().left;
+                if (!isFinite(left) || left < 0) { left = 0; }
+
+                var available = Math.floor(window.innerWidth - left - 20);
+                if (available < 320) { available = 320; }
+
+                // Ab hier ist die Pixelbreite die Autoritaet; die CSS-Obergrenze
+                // deckt nur den Moment ab, bevor dieses Script gelaufen ist.
+                page.style.maxWidth = 'none';
+                page.style.width = available + 'px';
+
+                var badge = el('sogBuildBadge');
+                if (badge) {
+                    badge.title = 'GUI b3 - Seitenbreite ' + available + 'px bei ' + window.innerWidth + 'px Fensterbreite';
+                }
+            }
+
+            function watchPageWidth() {
+                fitPageWidth();
+                window.setTimeout(fitPageWidth, 300);
+                window.setTimeout(fitPageWidth, 1200);
+                window.addEventListener('resize', fitPageWidth);
+            }
 
             function esc(value) {
                 if (value === null || value === undefined) { return ''; }
@@ -1914,6 +1955,7 @@
                 if (state.initialized) { return; }
                 state.initialized = true;
 
+                watchPageWidth();
                 wire();
 
                 getJson('Libraries').then(function (libraries) {
