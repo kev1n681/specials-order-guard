@@ -27,7 +27,7 @@
     Docker-Tag des SDK-Images. Standard: 10.0
 
 .PARAMETER PluginVersion
-    Versionsnummer fuer meta.json und ZIP-Dateiname. Standard: 1.0.0
+    Versionsnummer fuer meta.json und ZIP-Dateiname. Standard: 1.0
 
 .PARAMETER PluginOwner
     Wert fuer "owner" in meta.json. Standard: specialsorderguard
@@ -43,12 +43,15 @@ param(
     [switch]$Native,
     [string]$JellyfinVersion = '12.4.0',
     [string]$DotnetSdkTag = '10.0',
-    [string]$PluginVersion = '1.0.0',
+    [string]$PluginVersion = '1.0',
     [string]$PluginOwner = 'specialsorderguard'
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+
+# meta.json erwartet vierstellige Versionen (1.0 -> 1.0.0.0)
+$pluginVersion4 = ((($PluginVersion -split '\.') + @('0', '0', '0', '0'))[0..3]) -join '.'
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $root
@@ -96,7 +99,7 @@ if ($Native) {
 
     # meta.json aus derselben Vorlage, die auch die GitHub-Actions-Pipeline nutzt
     $meta = [System.IO.File]::ReadAllText((Join-Path $root 'assets/meta.json.template')).
-        Replace('@VERSION@', "$PluginVersion.0").
+        Replace('@VERSION@', $pluginVersion4).
         Replace('@TARGET_ABI@', "$JellyfinVersion.0").
         Replace('@OWNER@', $PluginOwner)
 

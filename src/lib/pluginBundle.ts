@@ -27,7 +27,7 @@ const rawModules = import.meta.glob(
 /** Build-Ausgaben gehoeren nicht ins Quell-Archiv. */
 const IGNORED = /(^|\/)(dist|bin|obj|node_modules|\.git)\//;
 
-export const PLUGIN_VERSION = "1.0.0";
+export const PLUGIN_VERSION = "1.0";
 export const PLUGIN_ZIP_NAME = `SpecialsOrderGuard-${PLUGIN_VERSION}-src.zip`;
 export const PLUGIN_ZIP_ROOT = `SpecialsOrderGuard-${PLUGIN_VERSION}`;
 

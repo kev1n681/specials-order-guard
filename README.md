@@ -49,7 +49,7 @@ Auf GitHub im Browser, ohne Kommandozeile:
 
 1. Repository oeffnen -> Reiter **Actions**.
 2. Links in der Liste den Workflow **Release** anklicken.
-3. Rechts **Run workflow** -> Version eintragen (z. B. `1.0.0`) -> **Run workflow**.
+3. Rechts **Run workflow** -> Version eintragen (z. B. `1.0`) -> **Run workflow**.
 4. Warten, bis der Lauf einen **gruenen Haken** hat (ca. 2-4 Minuten).
 5. Danach die Seite neu laden: `manifest.json` enthaelt jetzt einen `versions`-Eintrag
    mit `sourceUrl`, `checksum` und `timestamp`, und `logo.png` liegt im Root.
@@ -57,8 +57,8 @@ Auf GitHub im Browser, ohne Kommandozeile:
 Alternativ per Tag - dann startet der Workflow automatisch:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.0
+git push origin v1.0
 ```
 
 **Wenn der Lauf rot wird:** im Lauf den fehlgeschlagenen Schritt aufklappen. Der Schritt
@@ -68,13 +68,13 @@ git push origin v1.0.0
 
 Der Workflow richtet das .NET SDK ein, baut im Release-Modus, packt **genau drei Dateien**
 (`Jellyfin.Plugin.SpecialsOrderGuard.dll`, `meta.json`, `logo.png`) in
-`SpecialsOrderGuard_v1.0.0.zip`, berechnet die **MD5-Checksumme**, legt das GitHub-Release
+`SpecialsOrderGuard_v1.0.zip`, berechnet die **MD5-Checksumme**, legt das GitHub-Release
 an und traegt `sourceUrl`, `checksum` und `timestamp` in `manifest.json` ein (Commit zurueck
 auf `main`).
 
 ### 3. Ergebnis nutzen - ZIP oder Repository
 
-**3a - Fertiges ZIP herunterladen:** Auf der Release-Seite `SpecialsOrderGuard_v1.0.0.zip`
+**3a - Fertiges ZIP herunterladen:** Auf der Release-Seite `SpecialsOrderGuard_v1.0.zip`
 laden, Inhalt nach `<Jellyfin-Konfigurationsordner>/plugins/SpecialsOrderGuard/` entpacken
 und Jellyfin neu starten.
 
@@ -108,7 +108,7 @@ cd plugin
 ```
 
 Ergebnis: `dist/SpecialsOrderGuard/` (DLL + `meta.json` + `logo.png`) und
-`dist/SpecialsOrderGuard_1.0.0.zip`. Details siehe
+`dist/SpecialsOrderGuard_1.0.zip`. Details siehe
 [`plugin/README.md`](plugin/README.md#2-bauen).
 
 ## Dokumentationsseite

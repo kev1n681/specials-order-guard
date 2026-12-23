@@ -25,5 +25,5 @@ owner: "specialsorderguard"
 artifacts:
   - "Jellyfin.Plugin.SpecialsOrderGuard.dll"
 changelog: >
-  v1.0.0 - Erste Veroeffentlichung: 3-Phasen-Workflow, TVDB v4 / TMDB / optionale KI,
+  v1.0 - Erste Veroeffentlichung: 3-Phasen-Workflow, TVDB v4 / TMDB / optionale KI,
   DryRun, Snapshots mit Rollback, eingebettete Konfigurationsseite, REST-API, xUnit-Tests.

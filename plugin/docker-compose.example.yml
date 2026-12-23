@@ -8,7 +8,7 @@
 #      DOCKER_BUILDKIT=1 docker build --target artifacts --output type=local,dest=./dist .
 #
 #    Oder das fertige ZIP direkt entpacken:
-#      unzip dist/SpecialsOrderGuard_1.0.0.zip -d ./config/plugins/
+#      unzip dist/SpecialsOrderGuard_1.0.zip -d ./config/plugins/
 #
 # 2. Starten:
 #      docker compose -f docker-compose.example.yml up -d

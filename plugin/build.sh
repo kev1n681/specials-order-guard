@@ -13,7 +13,7 @@
 # Umgebungsvariablen:
 #   JELLYFIN_VERSION (Standard: 12.4.0)  Ziel-Serverversion fuer Jellyfin.Controller/Model
 #   DOTNET_SDK_TAG   (Standard: 10.0)    Docker-Tag des SDK-Images
-#   PLUGIN_VERSION   (Standard: 1.0.0)   Versionsnummer fuer meta.json und ZIP-Dateiname
+#   PLUGIN_VERSION   (Standard: 1.0)     Versionsnummer fuer meta.json und ZIP-Dateiname
 #   PLUGIN_OWNER     (Standard: specialsorderguard)  Wert fuer "owner" in meta.json
 #
 # Wer weder Docker noch ein .NET SDK installieren will: die GitHub-Actions-Pipeline
@@ -27,11 +27,14 @@ cd "$SCRIPT_DIR"
 
 JELLYFIN_VERSION="${JELLYFIN_VERSION:-12.4.0}"
 DOTNET_SDK_TAG="${DOTNET_SDK_TAG:-10.0}"
-PLUGIN_VERSION="${PLUGIN_VERSION:-1.0.0}"
+PLUGIN_VERSION="${PLUGIN_VERSION:-1.0}"
 PLUGIN_OWNER="${PLUGIN_OWNER:-specialsorderguard}"
 DIST_DIR="$SCRIPT_DIR/dist"
 SKIP_TESTS=0
 NATIVE=0
+
+# meta.json erwartet vierstellige Versionen (1.0 -> 1.0.0.0)
+PLUGIN_VERSION4="$(printf '%s' "$PLUGIN_VERSION" | awk -F. '{printf "%s.%s.%s.%s", $1, ($2==""?"0":$2), ($3==""?"0":$3), ($4==""?"0":$4)}')"
 
 for arg in "$@"; do
   case "$arg" in
@@ -77,7 +80,7 @@ if [ "$NATIVE" -eq 1 ]; then
   fi
 
   # meta.json aus derselben Vorlage, die auch die GitHub-Actions-Pipeline nutzt
-  sed -e "s/@VERSION@/${PLUGIN_VERSION}.0/g" \
+  sed -e "s/@VERSION@/${PLUGIN_VERSION4}/g" \
       -e "s/@TARGET_ABI@/${JELLYFIN_VERSION}.0/g" \
       -e "s/@OWNER@/${PLUGIN_OWNER}/g" \
       assets/meta.json.template > "$DIST_DIR/SpecialsOrderGuard/meta.json"

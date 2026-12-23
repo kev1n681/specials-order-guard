@@ -38,22 +38,22 @@ git push -u origin main
 
 **Schritt 2 - Release-Workflow starten**
 
-Auf GitHub: *Actions* -> **Release** -> *Run workflow* (Version z. B. `1.0.0`).
+Auf GitHub: *Actions* -> **Release** -> *Run workflow* (Version z. B. `1.0`).
 Alternativ einen Tag pushen - dann startet der Workflow automatisch:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.0
+git push origin v1.0
 ```
 
 Der Workflow baut das Plugin, packt `Jellyfin.Plugin.SpecialsOrderGuard.dll`, `meta.json`
-und `logo.png` in `SpecialsOrderGuard_v1.0.0.zip`, berechnet die MD5-Pruefsumme, legt das
+und `logo.png` in `SpecialsOrderGuard_v1.0.zip`, berechnet die MD5-Pruefsumme, legt das
 Release an und traegt Version, `sourceUrl`, `checksum` und `timestamp` automatisch in die
 `manifest.json` ein.
 
 **Schritt 3 - Ergebnis nutzen (beides ist moeglich)**
 
-* **3a - ZIP-Download:** Auf der Release-Seite `SpecialsOrderGuard_v1.0.0.zip`
+* **3a - ZIP-Download:** Auf der Release-Seite `SpecialsOrderGuard_v1.0.zip`
   herunterladen, den Inhalt nach
   `<Jellyfin-Konfigurationsordner>/plugins/SpecialsOrderGuard/` entpacken und Jellyfin
   neu starten.
@@ -143,7 +143,7 @@ dist/
 │   ├── Jellyfin.Plugin.SpecialsOrderGuard.dll
 │   ├── meta.json
 │   └── logo.png
-└── SpecialsOrderGuard_1.0.0.zip
+└── SpecialsOrderGuard_1.0.zip
 ```
 
 `meta.json` wird aus `assets/meta.json.template` erzeugt (dieselbe Vorlage nutzt auch die
@@ -161,7 +161,7 @@ docker rm sog-tmp
 
 # ZIP nachtraeglich erzeugen (falls auf dem Host kein "zip" installiert ist)
 docker run --rm -v "$PWD/dist:/dist" alpine:3.20 sh -c \
-  "apk add --no-cache zip && cd /dist && zip -r -9 SpecialsOrderGuard_1.0.0.zip SpecialsOrderGuard"
+  "apk add --no-cache zip && cd /dist && zip -r -9 SpecialsOrderGuard_1.0.zip SpecialsOrderGuard"
 ```
 
 **Oder die Skripte verwenden:**
@@ -179,7 +179,7 @@ docker run --rm -v "$PWD/dist:/dist" alpine:3.20 sh -c \
 ```
 
 Die Skripte legen immer **beides** an: den Drop-in-Ordner `dist/SpecialsOrderGuard/`
-und das ZIP `dist/SpecialsOrderGuard_1.0.0.zip` - jeweils mit DLL, `meta.json` und
+und das ZIP `dist/SpecialsOrderGuard_1.0.zip` - jeweils mit DLL, `meta.json` und
 `logo.png`. Version, Ziel-AbI und Owner lassen sich ueberschreiben:
 
 ```bash
@@ -209,7 +209,7 @@ der Build auf einem GitHub-Runner.
 | Ausloeser | Version |
 |---|---|
 | Push eines Tags `v*` | Tag ohne `v`: `v1.2.0` -> `1.2.0` |
-| *Actions* -> *Release* -> *Run workflow* | Feld `version` (leer = `1.0.0`), optional `changelog` |
+| *Actions* -> *Release* -> *Run workflow* | Feld `version` (leer = `1.0`), optional `changelog` |
 
 **Ablauf des Workflows**
 
@@ -261,13 +261,13 @@ Ordnerstruktur im Archiv unterscheidet sich:
 
 | ZIP | Struktur im Archiv | Entpacken nach |
 |---|---|---|
-| `SpecialsOrderGuard_v1.0.0.zip` (GitHub-Release, empfohlen) | flach, 3 Dateien | `.../plugins/SpecialsOrderGuard/` |
-| `SpecialsOrderGuard_1.0.0.zip` (lokaler Build `--target zip`) | Ordner `SpecialsOrderGuard/` | `.../plugins/` |
+| `SpecialsOrderGuard_v1.0.zip` (GitHub-Release, empfohlen) | flach, 3 Dateien | `.../plugins/SpecialsOrderGuard/` |
+| `SpecialsOrderGuard_1.0.zip` (lokaler Build `--target zip`) | Ordner `SpecialsOrderGuard/` | `.../plugins/` |
 
 **Release-ZIP (Download von der Release-Seite):**
 
 ```bash
-unzip SpecialsOrderGuard_v1.0.0.zip -d /pfad/zu/jellyfin/config/plugins/SpecialsOrderGuard/
+unzip SpecialsOrderGuard_v1.0.zip -d /pfad/zu/jellyfin/config/plugins/SpecialsOrderGuard/
 ```
 
 **ZIP selbst bauen:**
@@ -277,7 +277,7 @@ cd plugin
 DOCKER_BUILDKIT=1 docker build --target zip --output type=local,dest=./dist .
 
 # ZIP direkt in den Plugin-Ordner entpacken
-unzip dist/SpecialsOrderGuard_1.0.0.zip -d /pfad/zu/jellyfin/config/plugins/
+unzip dist/SpecialsOrderGuard_1.0.zip -d /pfad/zu/jellyfin/config/plugins/
 ```
 
 Das lokale ZIP enthaelt als oberste Ebene den Ordner `SpecialsOrderGuard/`, deshalb

@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Jellyfin.Plugin.SpecialsOrderGuard</AssemblyName>
     <RootNamespace>Jellyfin.Plugin.SpecialsOrderGuard</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.0</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

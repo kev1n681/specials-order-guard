@@ -21,7 +21,7 @@
 
 ARG DOTNET_SDK_TAG=10.0
 ARG JELLYFIN_VERSION=12.4.0
-ARG PLUGIN_VERSION=1.0.0
+ARG PLUGIN_VERSION=1.0
 ARG PLUGIN_OWNER=specialsorderguard
 
 # ---------------------------------------------------------------------------
@@ -80,10 +80,12 @@ RUN dotnet publish Jellyfin.Plugin.SpecialsOrderGuard/Jellyfin.Plugin.SpecialsOr
         -o /publish \
         -p:JellyfinVersion=${JELLYFIN_VERSION}
 
-RUN mkdir -p /out/SpecialsOrderGuard \
+# meta.json erwartet vierstellige Versionen (1.0 -> 1.0.0.0)
+RUN VERSION4="$(printf '%s' "$PLUGIN_VERSION" | awk -F. '{printf "%s.%s.%s.%s", $1, ($2==""?"0":$2), ($3==""?"0":$3), ($4==""?"0":$4)}')" \
+    && mkdir -p /out/SpecialsOrderGuard \
     && cp /publish/Jellyfin.Plugin.SpecialsOrderGuard.dll /out/SpecialsOrderGuard/ \
     && base64 -d assets/logo.png.b64 > /out/SpecialsOrderGuard/logo.png \
-    && sed -e "s/@VERSION@/${PLUGIN_VERSION}.0/g" \
+    && sed -e "s/@VERSION@/${VERSION4}/g" \
            -e "s/@TARGET_ABI@/${JELLYFIN_VERSION}.0/g" \
            -e "s/@OWNER@/${PLUGIN_OWNER}/g" \
            assets/meta.json.template > /out/SpecialsOrderGuard/meta.json \
@@ -110,7 +112,7 @@ RUN zip -r -9 -q /out/SpecialsOrderGuard_${PLUGIN_VERSION}.zip SpecialsOrderGuar
 # ---------------------------------------------------------------------------
 # Stage: zip - ein Aufruf, beide Artefakte
 #   dist/SpecialsOrderGuard/          -> Drop-in-Ordner (DLL + meta.json + logo.png)
-#   dist/SpecialsOrderGuard_1.0.0.zip -> transportables ZIP (gleicher Inhalt)
+#   dist/SpecialsOrderGuard_1.0.zip   -> transportables ZIP (gleicher Inhalt)
 # ---------------------------------------------------------------------------
 FROM scratch AS zip
 COPY --from=package /out/ /

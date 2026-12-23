@@ -42,12 +42,12 @@ const RELEASE_STEPS: Snippet[] = [
   {
     label: "Release-Workflow starten (Pflicht - sonst bleibt das Repository leer)",
     code:
-      "# GitHub im Browser: Repository -> Reiter Actions -> Release -> Run workflow\n# Version eintragen (z. B. 1.0.0) -> Run workflow -> auf gruenen Haken warten\n#\n# oder automatisch per Tag:\ngit tag v1.0.0\ngit push origin v1.0.0\n\n# Danach enthaelt manifest.json einen versions-Eintrag mit\n# version, changelog, targetAbi, sourceUrl, checksum und timestamp.",
+      "# GitHub im Browser: Repository -> Reiter Actions -> Release -> Run workflow\n# Version eintragen (z. B. 1.0) -> Run workflow -> auf gruenen Haken warten\n#\n# oder automatisch per Tag:\ngit tag v1.0\ngit push origin v1.0\n\n# Danach enthaelt manifest.json einen versions-Eintrag mit\n# version, changelog, targetAbi, sourceUrl, checksum und timestamp.",
   },
   {
     label: "ZIP-Download nutzen ODER als Repository einbinden",
     code:
-      "# 3a) Release-Seite -> SpecialsOrderGuard_v1.0.0.zip herunterladen\n#     Inhalt nach .../plugins/SpecialsOrderGuard/ entpacken, Jellyfin neu starten\n\n# 3b) Dashboard -> Plugins -> Repositorien -> +\nhttps://raw.githubusercontent.com/kev1n681/specials-order-guard/main/manifest.json",
+      "# 3a) Release-Seite -> SpecialsOrderGuard_v1.0.zip herunterladen\n#     Inhalt nach .../plugins/SpecialsOrderGuard/ entpacken, Jellyfin neu starten\n\n# 3b) Dashboard -> Plugins -> Repositorien -> +\nhttps://raw.githubusercontent.com/kev1n681/specials-order-guard/main/manifest.json",
   },
 ];
 
@@ -63,7 +63,7 @@ const BUILD_SNIPPETS: Snippet[] = [
   {
     label: "Release ohne lokale Tools (GitHub Actions)",
     code:
-      "# .github/workflows/release.yml\n\ngit tag v1.0.0\ngit push origin v1.0.0        # startet den Workflow automatisch\n\n# oder auf GitHub: Actions -> Release -> Run workflow\n#\n# Ergebnis:\n#   Release-ZIP  SpecialsOrderGuard_v1.0.0.zip  (DLL + meta.json + logo.png)\n#   manifest.json mit sourceUrl, checksum, timestamp",
+      "# .github/workflows/release.yml\n\ngit tag v1.0\ngit push origin v1.0        # startet den Workflow automatisch\n\n# oder auf GitHub: Actions -> Release -> Run workflow\n#\n# Ergebnis:\n#   Release-ZIP  SpecialsOrderGuard_v1.0.zip  (DLL + meta.json + logo.png)\n#   manifest.json mit sourceUrl, checksum, timestamp",
   },
   {
     label: "Tests im Container",
@@ -72,7 +72,7 @@ const BUILD_SNIPPETS: Snippet[] = [
   {
     label: "ZIP fuer /config/plugins (Docker)",
     code:
-      "cd plugin\nDOCKER_BUILDKIT=1 docker build \\\n  --target zip \\\n  --output type=local,dest=./dist \\\n  --build-arg JELLYFIN_VERSION=12.4.0 \\\n  .\n\n# -> dist/SpecialsOrderGuard/           (Drop-in-Ordner)\n# -> dist/SpecialsOrderGuard_1.0.0.zip  (ZIP)",
+      "cd plugin\nDOCKER_BUILDKIT=1 docker build \\\n  --target zip \\\n  --output type=local,dest=./dist \\\n  --build-arg JELLYFIN_VERSION=12.4.0 \\\n  .\n\n# -> dist/SpecialsOrderGuard/           (Drop-in-Ordner)\n# -> dist/SpecialsOrderGuard_1.0.zip  (ZIP)",
   },
   {
     label: "Release-Ordner (Docker)",
@@ -127,7 +127,7 @@ plugin/
     └── …Tests.cs                    # xUnit`;
 
 const INSTALL_STEPS = [
-  "Empfohlen: Repository zu GitHub pushen und den Release-Workflow starten (Actions → Release → Run workflow). Ergebnis ist SpecialsOrderGuard_v1.0.0.zip mit genau drei Dateien: DLL, meta.json und logo.png.",
+  "Empfohlen: Repository zu GitHub pushen und den Release-Workflow starten (Actions → Release → Run workflow). Ergebnis ist SpecialsOrderGuard_v1.0.zip mit genau drei Dateien: DLL, meta.json und logo.png.",
   "Variante A (ZIP): Release-ZIP herunterladen und nach <Jellyfin-Konfigurationsordner>/plugins/SpecialsOrderGuard/ entpacken.",
   "Variante B (Repository): Dashboard → Plugins → Repositorien → + und die Raw-URL der manifest.json eintragen – danach erscheint das Plugin im Katalog und laesst sich inklusive Updates installieren.",
   "Variante C (selbst bauen): Projekt-ZIP ueber den Button oben herunterladen – darin liegen Plugin-Quellen, Release-Workflow, manifest.json und Build-Skripte. ./build.sh (oder docker build --target zip --output type=local,dest=./dist .) erzeugt dist/SpecialsOrderGuard/ und ein Installations-ZIP.",
@@ -139,7 +139,7 @@ const INSTALL_SNIPPETS: Snippet[] = [
   {
     label: "Release-ZIP (GitHub Actions)",
     code:
-      "# Workflow starten: git tag v1.0.0 && git push origin v1.0.0\n# ZIP von der Release-Seite laden:\nunzip SpecialsOrderGuard_v1.0.0.zip -d /pfad/zu/jellyfin/config/plugins/SpecialsOrderGuard/\ndocker restart <container>",
+      "# Workflow starten: git tag v1.0 && git push origin v1.0\n# ZIP von der Release-Seite laden:\nunzip SpecialsOrderGuard_v1.0.zip -d /pfad/zu/jellyfin/config/plugins/SpecialsOrderGuard/\ndocker restart <container>",
   },
   {
     label: "Als Repository eintragen",
@@ -149,7 +149,7 @@ const INSTALL_SNIPPETS: Snippet[] = [
   {
     label: "Lokales ZIP installieren",
     code:
-      "cd plugin\nDOCKER_BUILDKIT=1 docker build --target zip --output type=local,dest=./dist .\nunzip dist/SpecialsOrderGuard_1.0.0.zip -d /pfad/zu/jellyfin/config/plugins/",
+      "cd plugin\nDOCKER_BUILDKIT=1 docker build --target zip --output type=local,dest=./dist .\nunzip dist/SpecialsOrderGuard_1.0.zip -d /pfad/zu/jellyfin/config/plugins/",
   },
   {
     label: "Direkt in den Container",
@@ -294,7 +294,7 @@ const Index = () => {
                 net10.0
               </Badge>
               <Badge className="border-[#00a4dc]/50 bg-[#00a4dc]/15 text-[#9fdcf5] hover:bg-[#00a4dc]/20">
-                v1.0.0
+                v1.0
               </Badge>
             </div>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#a9a6b8]">
