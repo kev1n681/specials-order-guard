@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PluginZipDownload } from "@/components/PluginZipDownload";
 import {
   AlertTriangle,
   Boxes,
@@ -83,8 +84,9 @@ const FILE_TREE = `plugin/
     └── …Tests.cs                    # xUnit`;
 
 const INSTALL_STEPS = [
-  "Artefakt bauen: dist/SpecialsOrderGuard/ (DLL + meta.json) und dist/SpecialsOrderGuard_1.0.0.zip.",
-  "Variante A: ZIP nach <Jellyfin-Konfigurationsordner>/plugins/ entpacken (enthaelt bereits den Ordner SpecialsOrderGuard/).",
+  "Projekt-ZIP ueber den Button oben herunterladen und entpacken – darin liegen alle Quellen, das Dockerfile und die Build-Skripte.",
+  "Artefakt bauen: ./build.sh (oder docker build --target zip --output type=local,dest=./dist .) erzeugt dist/SpecialsOrderGuard/ mit DLL + meta.json sowie das Installations-ZIP.",
+  "Variante A: dist/SpecialsOrderGuard_1.0.0.zip nach <Jellyfin-Konfigurationsordner>/plugins/ entpacken (enthaelt bereits den Ordner SpecialsOrderGuard/).",
   "Variante B: Ordner dist/SpecialsOrderGuard/ nach .../plugins/ kopieren. Im Docker-Container: docker cp dist/SpecialsOrderGuard <container>:/config/plugins/",
   "Jellyfin neu starten (docker restart <container>).",
   "Dashboard → Plugins → SpecialsOrderGuard → Einstellungen oeffnen.",
@@ -252,6 +254,10 @@ const Index = () => {
           </div>
         </header>
 
+        <div className="mt-4">
+          <PluginZipDownload />
+        </div>
+
         <div className="mt-4 rounded-xl border border-amber-500/30 border-l-2 border-l-amber-400 bg-amber-500/10 p-4">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
@@ -401,7 +407,7 @@ const Index = () => {
                   <tbody>
                     {ENDPOINTS.map(([method, route, purpose]) => (
                       <tr
-                        key={route}
+                        key={`${method}-${route}`}
                         className="border-b border-white/5 last:border-0 hover:bg-[#aa5cc3]/5"
                       >
                         <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] text-[#d9a9e8]">
