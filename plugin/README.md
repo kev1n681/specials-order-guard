@@ -404,9 +404,12 @@ wird als Warnung gemeldet.
 ### Phase 3 – Schreiben
 
 1. Snapshot der bisherigen Werte als JSON (siehe unten).
-2. `DisplaySpecialsWithinSeasons` wird serverseitig aktiviert (abschaltbar).
-3. Aktualisierung ueber `ILibraryManager.UpdateItemsAsync(items, parent, ItemUpdateType.MetadataEdit, ct)`
-   – es werden nur die Airs-Felder, `IndexNumber` und (optional) `SortName` gesetzt.
+2. `DisplaySpecialsWithinSeasons` wird serverseitig aktiviert (abschaltbar), sofern die
+   Server-Konfiguration auf der laufenden Version erreichbar ist.
+3. Aktualisierung serieweise ueber
+   `ILibraryManager.UpdateItemsAsync(items, parent, ItemUpdateType.MetadataEdit, ct)` - die
+   Serie ist dabei der Parent, weil Jellyfin 12 dort keinen `null`-Wert mehr akzeptiert.
+   Es werden nur die Airs-Felder, `IndexNumber` und (optional) `SortName` gesetzt.
    Alle uebrigen Metadaten bleiben unangetastet.
 4. Optional werden die Werte zusaetzlich in die begleitende `.nfo` geschrieben.
 
@@ -595,7 +598,8 @@ plugin/
 │   │   ├── ReportModels.cs, ReportCsvExporter.cs, PlaybackOrderFormatter.cs
 │   ├── Providers/                   # TvdbClient, TmdbClient, AiPlacementClient
 │   ├── Services/                    # Scanner, Resolver, Engine, Applier, Rollback,
-│   │                                # ScanCoordinator, NfoWriter, LibraryUpdateWatcher
+│   │                                # ScanCoordinator, NfoWriter, LibraryUpdateWatcher,
+│   │                                # LockedFieldsAccessor, ServerSettingsAccessor
 │   ├── Tasks/                       # AnalyzeAndSortSpecialsTask
 │   ├── Util/JsonHelpers.cs
 │   └── Web/configPage.html          # eingebettete dunkle Konfigurationsseite (3 Tabs)
@@ -622,8 +626,9 @@ ersten Stellen zum Nachziehen:
 | `ItemUpdateType.MetadataEdit` | `Jellyfin.Data.Enums` |
 | `BaseItemKind.Series` / `BaseItemKind.Episode` | `Jellyfin.Data.Enums` |
 | `InternalItemsQuery.AncestorIds` / `IncludeItemTypes` / `IsVirtualItem` | `MediaBrowser.Controller.Entities` |
-| `IServerConfigurationManager.GetConfiguration()` → `ServerConfiguration` | `MediaBrowser.Controller.Configuration` |
-| `ServerConfiguration.DisplaySpecialsWithinSeasons` | `MediaBrowser.Model.Configuration` |
+| `IServerConfigurationManager` / `SaveConfiguration()` | `MediaBrowser.Controller.Configuration` |
+| `ServerConfiguration.DisplaySpecialsWithinSeasons` | `MediaBrowser.Model.Configuration` - Instanz ueber `Services/ServerSettingsAccessor.cs`, weil das parameterlose `GetConfiguration()` in Jellyfin 12 entfallen ist |
+| `BaseItem.MediaSources` | in Jellyfin 12 entfallen - Dateigroesse kommt aus dem Dateisystem, Videostream aus der Dateiendung |
 | `Episode.AirsBeforeSeasonNumber` / `AirsBeforeEpisodeNumber` / `AirsAfterSeasonNumber` (`int?`) | `MediaBrowser.Controller.Entities.TV` |
 | `TaskTriggerInfoType.IntervalTrigger`, `TaskTriggerInfo.IntervalTicks` | `MediaBrowser.Model.Tasks` |
 | `ILibraryManager.ItemAdded` / `ItemUpdated` mit `ItemChangeEventArgs` | `MediaBrowser.Controller.Library` |
@@ -631,13 +636,20 @@ ersten Stellen zum Nachziehen:
 | `[Authorize(Policy = "RequiresElevation")]` | Policy-Name des Servers |
 | `BaseItem.LockedFields` | ueber Reflexion (`Services/LockedFieldsAccessor.cs`), da sich Typ und Ort zwischen Releases geaendert haben |
 
-Zwei bewusste Kompatibilitaetsentscheidungen:
+Drei bewusste Kompatibilitaetsentscheidungen:
 
 1. **`LockedFields`** wird reflektionsbasiert ueber Feldnamen gelesen/geschrieben. Der
    Member ist zwischen Releases zwischen `Episode` und `BaseItem` gewandert und hat seinen
    deklarierten Typ gewechselt; der Zugriff bleibt dadurch unabhaengig davon.
 2. **`CollectionType`** und **`MediaStreamType`** werden ueber ihren Namen verglichen,
-   weil sich die Namespaces dieser Enums zwischen Releases geaendert haben.
+   weil sich die Namespaces dieser Enums zwischen Releases geaendert haben. Aus demselben
+   Grund wird ein Videostream anhand der Dateiendung erkannt: `BaseItem.MediaSources` gibt
+   es in Jellyfin 12 nicht mehr, und eine unbekannte Endung gilt bewusst als Video, damit
+   keine falschen Fehler gemeldet werden.
+3. **Die Server-Konfiguration** holt `ServerSettingsAccessor`: erst ueber eine passende
+   Eigenschaft, dann ueber ein parameterloses und zuletzt ueber ein schluesselbasiertes
+   `GetConfiguration`. Jellyfin 12 hat die parameterlose Variante entfernt, so laeuft das
+   Plugin gegen beide Formen. Ist die Einstellung nicht erreichbar, wird nur geloggt.
 
 Die Konfigurationsseite wird als **eine** eingebettete HTML-Ressource ausgeliefert
 (CSS und JS inline). Das umgeht die nicht dokumentierte Ressourcen-Namensauflösung fuer

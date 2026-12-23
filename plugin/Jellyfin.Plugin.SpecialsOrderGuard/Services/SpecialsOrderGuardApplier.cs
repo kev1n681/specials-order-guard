@@ -10,7 +10,6 @@ using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
-using MediaBrowser.Model.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.SpecialsOrderGuard.Services;
@@ -204,9 +203,7 @@ public sealed class SpecialsOrderGuardApplier
 
         // Native Aktualisierung: Item-Metadaten werden in einem Rutsch geschrieben,
         // ohne die Items einzeln und unvollstaendig zu speichern.
-        await _libraryManager
-            .UpdateItemsAsync(items, null, ItemUpdateType.MetadataEdit, cancellationToken)
-            .ConfigureAwait(false);
+        await UpdatePerSeriesAsync(items, cancellationToken).ConfigureAwait(false);
 
         result.UpdatedItems = items.Count;
         result.Messages.Add($"{items.Count} Item(s) in {result.AppliedSeries} Serie(n) aktualisiert.");
@@ -225,13 +222,8 @@ public sealed class SpecialsOrderGuardApplier
     {
         try
         {
-            var serverConfiguration = _configurationManager.GetConfiguration();
-
-            if (serverConfiguration is ServerConfiguration configuration
-                && !configuration.DisplaySpecialsWithinSeasons)
+            if (ServerSettingsAccessor.TryEnableDisplaySpecialsWithinSeasons(_configurationManager, _logger))
             {
-                configuration.DisplaySpecialsWithinSeasons = true;
-                _configurationManager.SaveConfiguration();
                 _logger.LogInformation("DisplaySpecialsWithinSeasons wurde aktiviert.");
             }
         }
@@ -239,5 +231,41 @@ public sealed class SpecialsOrderGuardApplier
         {
             _logger.LogWarning(ex, "DisplaySpecialsWithinSeasons konnte nicht gesetzt werden.");
         }
+    }
+
+    /// <summary>
+    /// Schreibt die Aenderungen serieweise.
+    /// </summary>
+    /// <remarks>
+    /// <c>UpdateItemsAsync</c> verlangt in Jellyfin 12 einen Parent, der nicht
+    /// <c>null</c> sein darf. Die Serie ist der fachlich richtige Parent ihrer Episoden.
+    /// </remarks>
+    private async Task UpdatePerSeriesAsync(IReadOnlyList<BaseItem> items, CancellationToken cancellationToken)
+    {
+        foreach (var group in items.OfType<Episode>().GroupBy(episode => episode.SeriesId.ToString()))
+        {
+            var groupItems = group.Cast<BaseItem>().ToList();
+
+            await _libraryManager
+                .UpdateItemsAsync(
+                    groupItems,
+                    ResolveSeriesParent(group.Key, groupItems),
+                    ItemUpdateType.MetadataEdit,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private BaseItem ResolveSeriesParent(string seriesKey, IReadOnlyList<BaseItem> groupItems)
+    {
+        if (Guid.TryParse(seriesKey, out var seriesId)
+            && _libraryManager.GetItemById(seriesId) is BaseItem series)
+        {
+            return series;
+        }
+
+        // Serie nicht mehr vorhanden: das erste Item der Gruppe verhindert einen
+        // null-Parent, ohne die Aktualisierung zu verwerfen.
+        return groupItems[0];
     }
 }

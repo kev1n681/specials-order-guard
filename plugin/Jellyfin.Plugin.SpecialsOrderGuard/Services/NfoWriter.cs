@@ -54,7 +54,12 @@ public sealed class NfoWriter
             if (File.Exists(nfoPath))
             {
                 document = XDocument.Load(nfoPath);
-                document.Root ??= new XElement("episodedetails");
+
+                // XDocument.Root ist nicht zuweisbar; ein Dokument ohne Wurzel wird ergaenzt.
+                if (document.Root is null)
+                {
+                    document.Add(new XElement("episodedetails"));
+                }
             }
             else
             {

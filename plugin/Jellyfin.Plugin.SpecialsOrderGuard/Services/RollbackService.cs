@@ -143,9 +143,7 @@ public sealed class RollbackService
 
         result.SnapshotId = undo.SnapshotId;
 
-        await _libraryManager
-            .UpdateItemsAsync(items, null, ItemUpdateType.MetadataEdit, cancellationToken)
-            .ConfigureAwait(false);
+        await UpdatePerSeriesAsync(items, cancellationToken).ConfigureAwait(false);
 
         result.UpdatedItems = items.Count;
         result.AppliedSeries = items
@@ -164,5 +162,41 @@ public sealed class RollbackService
             undo.SnapshotId);
 
         return result;
+    }
+
+    /// <summary>
+    /// Schreibt die Aenderungen serieweise.
+    /// </summary>
+    /// <remarks>
+    /// <c>UpdateItemsAsync</c> verlangt in Jellyfin 12 einen Parent, der nicht
+    /// <c>null</c> sein darf. Die Serie ist der fachlich richtige Parent ihrer Episoden.
+    /// </remarks>
+    private async Task UpdatePerSeriesAsync(IReadOnlyList<BaseItem> items, CancellationToken cancellationToken)
+    {
+        foreach (var group in items.OfType<Episode>().GroupBy(episode => episode.SeriesId.ToString()))
+        {
+            var groupItems = group.Cast<BaseItem>().ToList();
+
+            await _libraryManager
+                .UpdateItemsAsync(
+                    groupItems,
+                    ResolveSeriesParent(group.Key, groupItems),
+                    ItemUpdateType.MetadataEdit,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private BaseItem ResolveSeriesParent(string seriesKey, IReadOnlyList<BaseItem> groupItems)
+    {
+        if (Guid.TryParse(seriesKey, out var seriesId)
+            && _libraryManager.GetItemById(seriesId) is BaseItem series)
+        {
+            return series;
+        }
+
+        // Serie nicht mehr vorhanden: das erste Item der Gruppe verhindert einen
+        // null-Parent, ohne die Aktualisierung zu verwerfen.
+        return groupItems[0];
     }
 }

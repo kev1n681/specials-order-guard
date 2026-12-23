@@ -10,6 +10,7 @@ using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging;
+using SeriesStatus = Jellyfin.Plugin.SpecialsOrderGuard.Core.SeriesStatus;
 
 namespace Jellyfin.Plugin.SpecialsOrderGuard.Services;
 
@@ -22,6 +23,16 @@ public sealed class SeriesScanner
     private readonly ILibraryManager _libraryManager;
     private readonly LocalContentAnalyzer _localAnalyzer;
     private readonly ILogger<SeriesScanner> _logger;
+
+    /// <summary>
+    /// Endungen, die niemals einen Videostream enthalten. Unbekannte Endungen gelten
+    /// bewusst als Video, damit die Pruefung keine falschen Fehler meldet.
+    /// </summary>
+    private static readonly HashSet<string> _nonVideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".nfo", ".txt", ".srt", ".sub", ".ass", ".ssa", ".vtt", ".json", ".xml", ".yml", ".yaml",
+        ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tbn", ".log", ".md5", ".sfv"
+    };
 
     /// <summary>
     /// Initialisiert eine neue Instanz der <see cref="SeriesScanner"/>-Klasse.
@@ -246,9 +257,6 @@ public sealed class SeriesScanner
 
     private SpecialCandidate CreateCandidate(Episode episode, PluginConfiguration configuration)
     {
-        var mediaSource = episode.MediaSources?.FirstOrDefault();
-        long? size = mediaSource is null ? null : mediaSource.Size;
-
         var candidate = new SpecialCandidate
         {
             Id = episode.Id.ToString("N"),
@@ -265,7 +273,7 @@ public sealed class SeriesScanner
             ExistingAirsAfterSeasonNumber = episode.AirsAfterSeasonNumber,
             ExistingLockedFields = LockedFieldsAccessor.Get(episode),
             ActualRuntimeTicks = episode.RunTimeTicks,
-            FileSizeBytes = size,
+            FileSizeBytes = GetFileSize(episode.Path),
             IsVirtual = episode.IsVirtualItem,
             HasVideoStream = HasVideoStream(episode),
             IsReadable = IsReadable(episode)
@@ -333,28 +341,52 @@ public sealed class SeriesScanner
         return null;
     }
 
+    private static long? GetFileSize(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            var info = new System.IO.FileInfo(path);
+            return info.Exists ? info.Length : null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+        catch (System.IO.IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private static bool HasVideoStream(Episode episode)
     {
-        // Der Typ von MediaSources hat zwischen den Jellyfin-Releases den Namespace
-        // gewechselt - deshalb wird er hier nur ueber var verwendet.
-        var source = episode.MediaSources?.FirstOrDefault();
+        var path = episode.Path;
 
-        if (source?.MediaStreams is null)
+        if (string.IsNullOrWhiteSpace(path))
         {
-            // Items ohne geladene Medieninformationen werden nicht vorschnell als fehlerhaft markiert.
+            // Items ohne eigenen Pfad werden nicht vorschnell als fehlerhaft markiert.
             return true;
         }
 
-        foreach (var stream in source.MediaStreams)
+        var extension = System.IO.Path.GetExtension(path);
+
+        if (string.IsNullOrEmpty(extension))
         {
-            // MediaStreamType liegt je nach Jellyfin-Version in unterschiedlichen Namespaces.
-            if (string.Equals(stream.Type.ToString(), "Video", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
+            return true;
         }
 
-        return false;
+        // BaseItem.MediaSources existiert in Jellyfin 12 nicht mehr; die Dateiendung ist
+        // der verbleibende, versionsunabhaengige Hinweis auf einen Videostream.
+        return !_nonVideoExtensions.Contains(extension);
     }
 
     private static bool IsReadable(BaseItem item)

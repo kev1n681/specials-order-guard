@@ -189,8 +189,7 @@ public sealed class TmdbClient
                 $"language={Uri.EscapeDataString(language)}"),
             "season",
             tmdbId,
-            seasonNumber.ToString(CultureInfo.InvariantCulture),
-            language,
+            seasonNumber.ToString(CultureInfo.InvariantCulture) + "-" + language,
             configuration,
             cancellationToken).ConfigureAwait(false);
 
