@@ -2,16 +2,24 @@
 <html lang="de">
 <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SpecialsOrderGuard</title>
 </head>
 <body>
-<div id="SpecialsOrderGuardPage" class="sog-root" data-role="page" data-dom-cache="false">
+<!--
+    Jellyfin-Konvention: data-role="page" + class="page type-interior
+    pluginConfigurationPage" plus ein innerer data-role="content"/
+    .content-primary-Block. Damit uebernimmt das Dashboard Breite,
+    Innenabstand und Scrollen selbst, statt die Seite am Inhalt
+    aufzublaehen.
+-->
+<div id="SpecialsOrderGuardPage" class="sog-root page type-interior pluginConfigurationPage" data-role="page" data-dom-cache="false">
     <style>
         /* -------------------------------------------------------------
            SpecialsOrderGuard - dunkles, Jellyfin-nahes Admin-Theme.
            Alle Farben sind zentral als Custom Properties definiert.
            ------------------------------------------------------------- */
-        .sog-root {
+        #SpecialsOrderGuardPage.sog-root {
             --sog-bg: #1b1b22;
             --sog-surface: #23232c;
             --sog-surface-2: #2a2a35;
@@ -30,10 +38,24 @@
             --sog-radius: 12px;
             --sog-radius-sm: 8px;
 
+            /*
+               Die Seite laeuft in einem fremden Layout (Jellyfin-Dashboard).
+               Ohne feste Prozentbreite wuerde sie sich am Inhalt
+               (max-content) aufblaehen und liesse sich nur ueber den
+               Browser-Zoom verkleinern. width/min-width/max-width halten
+               sie immer in der verfuegbaren Breite - dadurch passt sie
+               sich auch automatisch dem Zoom an.
+            */
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            flex: 1 1 auto;
             position: relative;
             min-height: 100%;
             padding: 18px 20px 60px;
             box-sizing: border-box;
+            overflow-x: clip;
             color: var(--sog-text);
             font-family: "Noto Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             font-size: 14px;
@@ -294,7 +316,6 @@
             color: var(--sog-text-mute);
             background: var(--sog-surface-2);
             border-bottom: 1px solid var(--sog-border);
-            white-space: nowrap;
         }
 
         table.sog-table tbody td {
@@ -473,7 +494,7 @@
             display: flex;
             flex-direction: column;
             gap: 8px;
-            max-width: 420px;
+            max-width: min(420px, calc(100% - 44px));
         }
         .sog-toast {
             padding: 11px 14px;
@@ -504,12 +525,89 @@
         }
         .sog-diff b { color: #9fdcf5; font-weight: 600; }
 
+        /* -------------------------------------------------------------
+           Host- und Zoom-Robustheit. Das Dashboard ist ein fremdes
+           Layout: grosszuegige Container, Flex-/Grid-Kinder ohne
+           min-width: 0 und Inhalt ohne Umbruchpunkte sind der Grund,
+           warum eine Seite auf mehrere Bildschirmbreiten aufblaeht.
+           ------------------------------------------------------------- */
+        .sog-inner {
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
+
+        .sog-root > *,
+        .sog-inner > * {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .sog-header > *,
+        .sog-toolbar > *,
+        .sog-cards > *,
+        .sog-tabs > *,
+        .sog-section-body > *,
+        .sog-field,
+        .sog-field > *,
+        .sog-switch,
+        .sog-switch > *,
+        .sog-actions > *,
+        .sog-issue > *,
+        .sog-detail-inner > * {
+            min-width: 0;
+        }
+
+        .sog-header,
+        .sog-toolbar,
+        .sog-tabs,
+        .sog-cards,
+        .sog-section,
+        .sog-section-body,
+        .sog-table-wrap,
+        .sog-actions,
+        .sog-progress,
+        .sog-toast,
+        .sog-input,
+        .sog-select,
+        .sog-textarea,
+        table.sog-table {
+            max-width: 100%;
+        }
+
+        .sog-hint,
+        .sog-series-path,
+        .sog-order,
+        .sog-diff,
+        .sog-issue,
+        .sog-switch span,
+        .sog-card-label,
+        .sog-section-head h2,
+        .sog-progress-text,
+        .sog-toast,
+        .sog-empty,
+        table.sog-table td,
+        table.sog-table th {
+            overflow-wrap: anywhere;
+        }
+
+        @media (max-width: 1100px) {
+            #SpecialsOrderGuardPage.sog-root { padding: 14px 14px 56px; }
+            .sog-section-body { gap: 12px; }
+        }
+
         @media (max-width: 720px) {
-            .sog-root { padding: 12px 12px 70px; }
+            #SpecialsOrderGuardPage.sog-root { padding: 12px 12px 70px; }
+            .sog-header { padding: 13px 14px; }
+            .sog-toolbar, .sog-actions { padding: 10px 11px; }
             .sog-card-value { font-size: 20px; }
             .sog-progress-text { min-width: 0; }
+            .sog-section-body { grid-template-columns: 1fr; }
         }
     </style>
+
+    <div data-role="content" class="content-primary sog-inner">
 
     <div class="sog-header">
         <svg class="sog-logo" width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true">
@@ -867,6 +965,8 @@
     </div>
 
     <div class="sog-toast-host" id="sogToastHost"></div>
+
+    </div>
 
     <script type="text/javascript">
         (function () {
@@ -1655,7 +1755,26 @@
                 pollStatus();
             }
 
-            init();
+            /*
+               Das Dashboard haengt die Seite erst nach dem Parsen in sein
+               eigenes Dokument ein. Solange sie (noch) nicht verbunden ist,
+               warten wir kurz und starten dann - so ist die Oberflaeche
+               unabhaengig davon bedienbar, wann und wie das Script laeuft.
+            */
+            function boot(attempt) {
+                var page = document.getElementById('SpecialsOrderGuardPage');
+
+                if (!page || !document.body || !document.body.contains(page)) {
+                    if ((attempt || 0) < 40) {
+                        window.setTimeout(function () { boot((attempt || 0) + 1); }, 50);
+                    }
+                    return;
+                }
+
+                init();
+            }
+
+            boot(0);
         })();
     </script>
 </div>
