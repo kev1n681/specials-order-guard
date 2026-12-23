@@ -34,13 +34,18 @@ const BUILD_SNIPPETS: Snippet[] = [
     code: "cd plugin\ndocker build --target test .",
   },
   {
-    label: "Release-Artefakt (Docker)",
+    label: "ZIP fuer /config/plugins (Docker)",
+    code:
+      "cd plugin\nDOCKER_BUILDKIT=1 docker build \\\n  --target zip \\\n  --output type=local,dest=./dist \\\n  --build-arg JELLYFIN_VERSION=12.4.0 \\\n  .\n\n# -> dist/SpecialsOrderGuard/           (Drop-in-Ordner)\n# -> dist/SpecialsOrderGuard_1.0.0.zip  (ZIP)",
+  },
+  {
+    label: "Release-Ordner (Docker)",
     code:
       "cd plugin\nDOCKER_BUILDKIT=1 docker build \\\n  --target artifacts \\\n  --output type=local,dest=./dist \\\n  --build-arg JELLYFIN_VERSION=12.4.0 \\\n  .",
   },
   {
     label: "Build-Skript",
-    code: "./build.sh              # Tests + Artefakt\n./build.sh --skip-tests # nur Artefakt\n./build.sh --native     # lokales .NET SDK",
+    code: "./build.sh              # Tests + Artefakt + ZIP\n./build.sh --skip-tests # nur Artefakt + ZIP\n./build.sh --native     # lokales .NET SDK\n\n# PowerShell:\n.\\build.ps1",
   },
   {
     label: "Mit dem .NET SDK",
@@ -51,8 +56,8 @@ const BUILD_SNIPPETS: Snippet[] = [
 
 const FILE_TREE = `plugin/
 ├── build.yaml                       # Manifest fuer Jellyfin-Packaging
-├── build.sh / build.ps1             # Build-Skripte (Docker oder nativ)
-├── Dockerfile                       # build / test / plugin / artifacts
+├── build.sh / build.ps1             # Build-Skripte (Ordner + ZIP)
+├── Dockerfile                       # build / test / plugin / package / zip / artifacts
 ├── docker-compose.example.yml
 ├── SpecialsOrderGuard.sln
 ├── Jellyfin.Plugin.SpecialsOrderGuard/
@@ -78,10 +83,29 @@ const FILE_TREE = `plugin/
     └── …Tests.cs                    # xUnit`;
 
 const INSTALL_STEPS = [
-  "Artefakt bauen (dist/SpecialsOrderGuard/ mit DLL + meta.json).",
-  "Ordner nach <Jellyfin-Konfigurationsordner>/plugins/SpecialsOrderGuard/ kopieren.",
-  "Jellyfin neu starten.",
+  "Artefakt bauen: dist/SpecialsOrderGuard/ (DLL + meta.json) und dist/SpecialsOrderGuard_1.0.0.zip.",
+  "Variante A: ZIP nach <Jellyfin-Konfigurationsordner>/plugins/ entpacken (enthaelt bereits den Ordner SpecialsOrderGuard/).",
+  "Variante B: Ordner dist/SpecialsOrderGuard/ nach .../plugins/ kopieren. Im Docker-Container: docker cp dist/SpecialsOrderGuard <container>:/config/plugins/",
+  "Jellyfin neu starten (docker restart <container>).",
   "Dashboard → Plugins → SpecialsOrderGuard → Einstellungen oeffnen.",
+];
+
+const INSTALL_SNIPPETS: Snippet[] = [
+  {
+    label: "ZIP installieren",
+    code:
+      "cd plugin\nDOCKER_BUILDKIT=1 docker build --target zip --output type=local,dest=./dist .\nunzip dist/SpecialsOrderGuard_1.0.0.zip -d /pfad/zu/jellyfin/config/plugins/",
+  },
+  {
+    label: "Direkt in den Container",
+    code:
+      "docker cp dist/SpecialsOrderGuard <container>:/config/plugins/\ndocker restart <container>",
+  },
+  {
+    label: "Compose-Volume",
+    code:
+      "services:\n  jellyfin:\n    image: jellyfin/jellyfin:12.4\n    volumes:\n      - ./dist/SpecialsOrderGuard:/config/plugins/SpecialsOrderGuard:ro",
+  },
 ];
 
 const PHASES = [
@@ -350,6 +374,17 @@ const Index = () => {
                   Versionskonflikten – der Docker-Build kopiert deshalb gezielt nur die
                   Plugin-DLL.
                 </p>
+              </div>
+
+              <div className="space-y-4">
+                {INSTALL_SNIPPETS.map((snippet) => (
+                  <div key={snippet.label}>
+                    <div className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-[#7d7a8c]">
+                      {snippet.label}
+                    </div>
+                    <CodeBlock code={snippet.code} />
+                  </div>
+                ))}
               </div>
             </TabsContent>
 

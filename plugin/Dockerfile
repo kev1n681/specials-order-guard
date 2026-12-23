@@ -5,8 +5,9 @@
 # Ergebnisordner:  /out/SpecialsOrderGuard/  (enthaelt nur die Plugin-DLL + meta.json)
 #
 # Typische Aufrufe:
-#   Tests:    docker build --target test .
-#   Artefakt: docker build --target artifacts --output type=local,dest=./dist .
+#   Tests:      docker build --target test .
+#   Ordner:     docker build --target artifacts --output type=local,dest=./dist .
+#   Ordner+ZIP: docker build --target zip --output type=local,dest=./dist .
 #   Andere Jellyfin-Version: docker build --build-arg JELLYFIN_VERSION=12.0.0 ...
 #
 # Wichtig: In /out landet ausschliesslich die Plugin-DLL. Jellyfin laedt jede DLL aus dem
@@ -86,7 +87,33 @@ META
 RUN ls -la /out/SpecialsOrderGuard
 
 # ---------------------------------------------------------------------------
-# Stage: artifacts - exportierbarer Artefakt-Baum (Standardziel)
+# Stage: package - zusaetzlich ein installierbares ZIP erzeugen
+#
+# Das ZIP enthaelt als oberste Ebene den Ordner "SpecialsOrderGuard/", damit
+# ein Entpacken nach /config/plugins direkt /config/plugins/SpecialsOrderGuard/
+# ergibt (Jellyfin erwartet den Ordnernamen = Plugin-Name).
+# ---------------------------------------------------------------------------
+FROM alpine:3.20 AS package
+ARG PLUGIN_VERSION=1.0.0
+
+RUN apk add --no-cache zip
+
+COPY --from=plugin /out/ /out/
+
+WORKDIR /out
+RUN zip -r -9 -q /out/SpecialsOrderGuard_${PLUGIN_VERSION}.zip SpecialsOrderGuard \
+    && ls -la /out
+
+# ---------------------------------------------------------------------------
+# Stage: zip - ein Aufruf, beide Artefakte
+#   dist/SpecialsOrderGuard/          -> Drop-in-Ordner (sofort nutzbar)
+#   dist/SpecialsOrderGuard_1.0.0.zip -> transportables ZIP
+# ---------------------------------------------------------------------------
+FROM scratch AS zip
+COPY --from=package /out/ /
+
+# ---------------------------------------------------------------------------
+# Stage: artifacts - nur der Drop-in-Ordner (schlankes Ziel, wie bisher)
 # ---------------------------------------------------------------------------
 FROM scratch AS artifacts
 COPY --from=plugin /out/ /

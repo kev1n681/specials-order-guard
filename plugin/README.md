@@ -68,6 +68,27 @@ dist/SpecialsOrderGuard/
 └── meta.json
 ```
 
+**Mit ZIP-Datei** (zusaetzlich ein installierbares Archiv erzeugen):
+
+```bash
+cd plugin
+DOCKER_BUILDKIT=1 docker build \
+  --target zip \
+  --output type=local,dest=./dist \
+  --build-arg JELLYFIN_VERSION=12.4.0 \
+  .
+```
+
+Ergebnis:
+
+```
+dist/
+├── SpecialsOrderGuard/
+│   ├── Jellyfin.Plugin.SpecialsOrderGuard.dll
+│   └── meta.json
+└── SpecialsOrderGuard_1.0.0.zip
+```
+
 **Ohne BuildKit** (klassischer Weg):
 
 ```bash
@@ -75,13 +96,17 @@ docker build --target plugin -t specialsorderguard-builder .
 docker create --name sog-tmp specialsorderguard-builder
 docker cp sog-tmp:/out/SpecialsOrderGuard ./dist/SpecialsOrderGuard
 docker rm sog-tmp
+
+# ZIP nachtraeglich erzeugen (falls auf dem Host kein "zip" installiert ist)
+docker run --rm -v "$PWD/dist:/dist" alpine:3.20 sh -c \
+  "apk add --no-cache zip && cd /dist && zip -r -9 SpecialsOrderGuard_1.0.0.zip SpecialsOrderGuard"
 ```
 
 **Oder die Skripte verwenden:**
 
 ```bash
-./build.sh                 # Tests + Artefakt
-./build.sh --skip-tests    # nur Artefakt
+./build.sh                 # Tests + Artefakt + ZIP
+./build.sh --skip-tests    # nur Artefakt + ZIP
 ./build.sh --native        # lokales dotnet SDK statt Docker
 ```
 
@@ -90,6 +115,17 @@ docker rm sog-tmp
 .\build.ps1 -SkipTests
 .\build.ps1 -Native -JellyfinVersion 12.0.0
 ```
+
+Die Skripte legen immer **beides** an: den Drop-in-Ordner `dist/SpecialsOrderGuard/`
+und das ZIP `dist/SpecialsOrderGuard_1.0.0.zip`. Version und Ziel-AbI lassen sich
+ueberschreiben:
+
+```bash
+PLUGIN_VERSION=1.1.0 JELLYFIN_VERSION=12.4.0 ./build.sh
+```
+
+Falls weder `zip` noch `python3` vorhanden sind, wird nur der Ordner erzeugt -
+dieser ist bereits direkt installierbar.
 
 ### 2.2 Direkt mit dem .NET SDK
 
@@ -103,6 +139,38 @@ dotnet publish Jellyfin.Plugin.SpecialsOrderGuard/Jellyfin.Plugin.SpecialsOrderG
 ---
 
 ## 3. Installation
+
+### Variante A: ZIP-Datei
+
+```bash
+# ZIP erzeugen
+cd plugin
+DOCKER_BUILDKIT=1 docker build --target zip --output type=local,dest=./dist .
+
+# ZIP direkt in den Plugin-Ordner entpacken
+unzip dist/SpecialsOrderGuard_1.0.0.zip -d /pfad/zu/jellyfin/config/plugins/
+```
+
+Das ZIP enthaelt als oberste Ebene den Ordner `SpecialsOrderGuard/`, deshalb
+landet der Inhalt nach dem Entpacken automatisch in
+`.../plugins/SpecialsOrderGuard/` - der Ordnername muss dem Plugin-Namen
+entsprechen.
+
+**Direkt in einen laufenden Docker-Container** (ohne ZIP):
+
+```bash
+docker cp dist/SpecialsOrderGuard <container>:/config/plugins/
+docker restart <container>
+```
+
+**Oder per Compose-Volume** (siehe `docker-compose.example.yml`):
+
+```yaml
+volumes:
+  - ./dist/SpecialsOrderGuard:/config/plugins/SpecialsOrderGuard:ro
+```
+
+### Variante B: Ordner kopieren
 
 1. Artefakt bauen (siehe oben).
 2. Ordner `SpecialsOrderGuard` nach `<Jellyfin-Konfigurationsordner>/plugins/` kopieren.
@@ -366,8 +434,8 @@ Abgedeckt sind unter anderem:
 plugin/
 ├── README.md
 ├── build.yaml                       # Manifest fuer Jellyfin-Packaging
-├── build.sh / build.ps1             # Build-Skripte (Docker oder nativ)
-├── Dockerfile                       # Multi-Stage: build / test / plugin / artifacts
+├── build.sh / build.ps1             # Build-Skripte (Ordner + ZIP, Docker oder nativ)
+├── Dockerfile                       # Multi-Stage: build / test / plugin / package / zip / artifacts
 ├── docker-compose.example.yml
 ├── SpecialsOrderGuard.sln
 ├── Jellyfin.Plugin.SpecialsOrderGuard/
