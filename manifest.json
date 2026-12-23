@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/kev1n681/specials-order-guard/main/logo.png",
     "versions": [
       {
+        "version": "1.0.4.0",
+        "changelog": "Merge branch 'main' of https://github.com/kev1n681/specials-order-guard",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/kev1n681/specials-order-guard/releases/download/v1.0.4/SpecialsOrderGuard_v1.0.4.zip",
+        "checksum": "e23b576c843977445a506dd319068cba",
+        "timestamp": "2026-12-23T05:54:27Z"
+      },
+      {
         "version": "1.0.3.0",
         "changelog": "Merge branch 'main' of https://github.com/kev1n681/specials-order-guard",
         "targetAbi": "12.4.0.0",
