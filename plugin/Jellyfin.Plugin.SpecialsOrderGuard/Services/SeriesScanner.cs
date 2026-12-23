@@ -267,7 +267,7 @@ public sealed class SeriesScanner
             ActualRuntimeTicks = episode.RunTimeTicks,
             FileSizeBytes = size,
             IsVirtual = episode.IsVirtualItem,
-            HasVideoStream = HasVideoStream(mediaSource),
+            HasVideoStream = HasVideoStream(episode),
             IsReadable = IsReadable(episode)
         };
 
@@ -333,8 +333,12 @@ public sealed class SeriesScanner
         return null;
     }
 
-    private static bool HasVideoStream(MediaSourceInfo? source)
+    private static bool HasVideoStream(Episode episode)
     {
+        // Der Typ von MediaSources hat zwischen den Jellyfin-Releases den Namespace
+        // gewechselt - deshalb wird er hier nur ueber var verwendet.
+        var source = episode.MediaSources?.FirstOrDefault();
+
         if (source?.MediaStreams is null)
         {
             // Items ohne geladene Medieninformationen werden nicht vorschnell als fehlerhaft markiert.

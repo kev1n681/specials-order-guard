@@ -40,12 +40,14 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     {
         Instance = this;
 
-        DataFolderPath = Path.Combine(applicationPaths.PluginConfigurationsPath, PluginName);
-        SnapshotFolderPath = Path.Combine(DataFolderPath, "snapshots");
-        CacheFolderPath = Path.Combine(DataFolderPath, "cache");
-        ReportFilePath = Path.Combine(DataFolderPath, "last-report.json");
+        // BasePlugin stellt bereits ein DataFolderPath bereit (Assembly-Name). Der eigene
+        // Ordner nutzt bewusst den Anzeigenamen, damit er zur Konfigurationsseite passt.
+        var dataFolder = Path.Combine(applicationPaths.PluginConfigurationsPath, PluginName);
+        SnapshotFolderPath = Path.Combine(dataFolder, "snapshots");
+        CacheFolderPath = Path.Combine(dataFolder, "cache");
+        ReportFilePath = Path.Combine(dataFolder, "last-report.json");
 
-        Directory.CreateDirectory(DataFolderPath);
+        Directory.CreateDirectory(dataFolder);
         Directory.CreateDirectory(SnapshotFolderPath);
         Directory.CreateDirectory(CacheFolderPath);
     }
@@ -66,11 +68,6 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         "Analysiert Specials (Season 00 / OVAs / Bonusfolgen) auf Vollstaendigkeit und Integritaet und " +
         "sortiert sie anschliessend automatisch ueber Jellyfins native Airs-Before-/Airs-After-Positionierung " +
         "an die richtige Stelle der Wiedergabereihenfolge.";
-
-    /// <summary>
-    /// Gets der Datenordner des Plugins (Snapshots, Cache, Reports).
-    /// </summary>
-    public string DataFolderPath { get; }
 
     /// <summary>
     /// Gets der Ordner mit den JSON-Snapshots.

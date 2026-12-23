@@ -627,7 +627,7 @@ ersten Stellen zum Nachziehen:
 | `Episode.AirsBeforeSeasonNumber` / `AirsBeforeEpisodeNumber` / `AirsAfterSeasonNumber` (`int?`) | `MediaBrowser.Controller.Entities.TV` |
 | `TaskTriggerInfoType.IntervalTrigger`, `TaskTriggerInfo.IntervalTicks` | `MediaBrowser.Model.Tasks` |
 | `ILibraryManager.ItemAdded` / `ItemUpdated` mit `ItemChangeEventArgs` | `MediaBrowser.Controller.Library` |
-| `IPluginServiceRegistrator.RegisterServices(IServiceCollection)` | `MediaBrowser.Controller.Plugins` |
+| `IPluginServiceRegistrator.RegisterServices(IServiceCollection, IServerApplicationHost)` | `MediaBrowser.Controller.Plugins` / `MediaBrowser.Controller` |
 | `[Authorize(Policy = "RequiresElevation")]` | Policy-Name des Servers |
 | `BaseItem.LockedFields` | ueber Reflexion (`Services/LockedFieldsAccessor.cs`), da sich Typ und Ort zwischen Releases geaendert haben |
 

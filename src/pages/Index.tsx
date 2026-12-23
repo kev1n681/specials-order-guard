@@ -190,7 +190,7 @@ const API_ASSUMPTIONS = [
   ["ServerConfiguration.DisplaySpecialsWithinSeasons", "MediaBrowser.Model.Configuration"],
   ["Episode.AirsBeforeSeasonNumber (int?)", "MediaBrowser.Controller.Entities.TV"],
   ["TaskTriggerInfoType.IntervalTrigger", "MediaBrowser.Model.Tasks"],
-  ["IPluginServiceRegistrator.RegisterServices", "MediaBrowser.Controller.Plugins"],
+  ["IPluginServiceRegistrator.RegisterServices(IServiceCollection, IServerApplicationHost)", "MediaBrowser.Controller.Plugins"],
   ["BaseItem.LockedFields", "per Reflexion (Services/LockedFieldsAccessor.cs)"],
 ];
 
